@@ -1,5 +1,6 @@
 package com.nonprofit.model;
 
+import com.nonprofit.pattern.template.donation.ClothesDonation;
 import jakarta.persistence.*;
 
 @Entity
