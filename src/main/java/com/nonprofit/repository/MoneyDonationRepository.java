@@ -1,8 +1,8 @@
 package com.nonprofit.repository;
 
-import com.nonprofit.model.Donation;
+import com.nonprofit.pattern.template.donation.Donation;
 import com.nonprofit.model.Donor;
-import com.nonprofit.model.MoneyDonation;
+import com.nonprofit.pattern.template.donation.MoneyDonation;
 import com.nonprofit.util.HibernateUtil;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
