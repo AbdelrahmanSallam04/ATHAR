@@ -1,9 +1,16 @@
-package com.nonprofit.model;
+package com.nonprofit.pattern.template.donation;
 
+import com.nonprofit.model.ClothingItem;
+import com.nonprofit.model.FulfillmentMethod;
+import com.nonprofit.model.Receipt;
 import jakarta.persistence.*;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Concrete class of the Template Method pattern: a clothes donation.
+ * Uses the default fulfillment and status steps from {@link Donation}.
+ */
 @Entity
 @Table(name = "clothes_donation")
 public class ClothesDonation extends Donation {
@@ -28,30 +35,24 @@ public class ClothesDonation extends Donation {
         return items.stream().mapToInt(ClothingItem::getQuantity).sum();
     }
 
+    // ----- Template Method steps -----
+
     @Override
-    public Receipt processDonation() {
+    protected boolean validate() {
         if (items == null || items.isEmpty()) {
-            throw new IllegalStateException("At least one clothing item must be added.");
+            return reject("At least one clothing item must be added.");
         }
-        if (donor == null) {
-            throw new IllegalStateException("Donation must have an associated donor.");
-        }
+        return true;
+    }
 
-        if (fulfillmentMethod == FulfillmentMethod.COURIER_PICKUP) {
-            if (pickupAddress == null || !pickupAddress.isValid()) {
-                throw new IllegalStateException("Valid pickup address is required.");
-            }
-            this.status = DonationStatus.PENDING;
-        } else {
-            this.status = DonationStatus.AWAITING_DROPOFF;
-        }
+    @Override
+    protected void collect() {
+        System.out.println("Registered " + getTotalItemsCount() + " clothing items.");
+    }
 
-        int totalQuantity = getTotalItemsCount();
-        StringBuilder desc = new StringBuilder("Clothes Donation (" + totalQuantity + " items): ");
-        for (int i = 0; i < items.size(); i++) {
-            if (i > 0) desc.append(", ");
-            desc.append(items.get(i).getDescription());
-        }
+    @Override
+    protected Receipt buildReceipt() {
+        String description = "Clothes Donation (" + getTotalItemsCount() + " items): " + describeItems();
 
         String details;
         if (fulfillmentMethod == FulfillmentMethod.COURIER_PICKUP) {
@@ -62,11 +63,19 @@ public class ClothesDonation extends Donation {
                     + "Working hours: Sun-Thu 9am-5pm. Show your Donation ID at reception.";
         }
 
-        String methodTitle = fulfillmentMethod == FulfillmentMethod.COURIER_PICKUP
-                ? "Courier Pickup" : "Office Drop-off";
-
-        return new Receipt(donor.getName(), 0.0, methodTitle, desc.toString(), details);
+        return new Receipt(donor.getName(), 0.0, getFulfillmentTitle(), description, details);
     }
+
+    private String describeItems() {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < items.size(); i++) {
+            if (i > 0) sb.append(", ");
+            sb.append(items.get(i).getDescription());
+        }
+        return sb.toString();
+    }
+
+    // ----- Self-description -----
 
     @Override
     public String getTypeLabel() {
@@ -75,12 +84,7 @@ public class ClothesDonation extends Donation {
 
     @Override
     public String getSummary() {
-        StringBuilder summary = new StringBuilder(getTotalItemsCount() + " items: ");
-        for (int i = 0; i < items.size(); i++) {
-            if (i > 0) summary.append(", ");
-            summary.append(items.get(i).getDescription());
-        }
-        return summary.toString();
+        return getTotalItemsCount() + " items: " + describeItems();
     }
 
     @Override
