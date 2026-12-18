@@ -1,11 +1,13 @@
-package com.nonprofit.model;
+package com.nonprofit.pattern.template.donation;
 
+import com.nonprofit.model.Receipt;
 import com.nonprofit.pattern.factory.payment.Payment;
 import com.nonprofit.pattern.factory.payment.PaymentCreator;
 import jakarta.persistence.*;
 
 /**
- * Client of the payment Factory Method: it only knows the abstract
+ * Concrete class of the Template Method pattern: a money donation.
+ * Also the client of the payment Factory Method: it only knows the abstract
  * PaymentCreator and Payment, never the concrete payment classes.
  */
 @Entity
@@ -32,25 +34,38 @@ public class MoneyDonation extends Donation {
         this.paymentCreator = creator;
     }
 
-    /**
-     * @throws com.nonprofit.pattern.factory.payment.PaymentException if the payment is rejected
-     */
-    @Override
-    public Receipt processDonation() {
-        if (paymentCreator == null) {
-            throw new IllegalStateException("Choose a payment method first.");
-        }
-        if (donor == null) {
-            throw new IllegalStateException("Donation has no donor.");
-        }
+    // ----- Template Method steps -----
 
+    @Override
+    protected boolean validate() {
+        if (paymentCreator == null) {
+            return reject("Choose a payment method first.");
+        }
+        if (amount <= 0) {
+            return reject("Amount must be greater than 0.");
+        }
+        return true;
+    }
+
+    /** Charges the payment. Throws PaymentException if it is rejected. */
+    @Override
+    protected void collect() {
         Payment payment = paymentCreator.processPayment(amount);
         paymentMethod = payment.getMethodName();
-        // Money is received as soon as the payment succeeds
-        status = DonationStatus.RECEIVED;
+    }
 
+    /** Money is received as soon as the payment succeeds: nothing to deliver. */
+    @Override
+    protected boolean requiresFulfillment() {
+        return false;
+    }
+
+    @Override
+    protected Receipt buildReceipt() {
         return new Receipt(donor.getName(), amount, paymentMethod, "Money donation");
     }
+
+    // ----- Self-description -----
 
     @Override
     public String getTypeLabel() {
