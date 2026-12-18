@@ -1,7 +1,7 @@
 package com.nonprofit.service;
 
 import com.nonprofit.model.Address;
-import com.nonprofit.model.Donation;
+import com.nonprofit.pattern.template.donation.Donation;
 import com.nonprofit.model.Donor;
 import com.nonprofit.repository.DonationRepository;
 import com.nonprofit.repository.DonorRepository;

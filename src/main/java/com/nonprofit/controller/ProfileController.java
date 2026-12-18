@@ -1,7 +1,7 @@
 package com.nonprofit.controller;
 
 import com.nonprofit.model.Address;
-import com.nonprofit.model.Donation;
+import com.nonprofit.pattern.template.donation.Donation;
 import com.nonprofit.model.DonationStatus;
 import com.nonprofit.model.Donor;
 import com.nonprofit.service.ProfileService;
