@@ -1,9 +1,9 @@
 package com.nonprofit.service;
 
 import com.nonprofit.pattern.factory.payment.PaymentCreator;
-import com.nonprofit.model.Donation;
+import com.nonprofit.pattern.template.donation.Donation;
 import com.nonprofit.model.Donor;
-import com.nonprofit.model.MoneyDonation;
+import com.nonprofit.pattern.template.donation.MoneyDonation;
 import com.nonprofit.model.Receipt;
 import com.nonprofit.repository.DonorRepository;
 import com.nonprofit.repository.MoneyDonationRepository;
