@@ -11,6 +11,7 @@ import com.nonprofit.model.Donor;
 import com.nonprofit.model.Receipt;
 import com.nonprofit.service.DonationService;
 import com.nonprofit.util.UserSession;
+import com.nonprofit.view.ReceiptDialog;
 import com.nonprofit.view.Toast;
 import javafx.concurrent.Task;
 import javafx.event.ActionEvent;
@@ -19,7 +20,6 @@ import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.VBox;
-import org.kordamp.ikonli.javafx.FontIcon;
 
 /**
  * Controller for money-donation.fxml.
@@ -144,7 +144,7 @@ public class MoneyDonationController {
             Receipt receipt = task.getValue();
             receipt.printReceipt();
             Toast.success(donateButton, "Donation saved. Thank you, " + donorName + "!");
-            showReceipt(receipt);
+            ReceiptDialog.show(donateButton, receipt, "Your donation has been received.", "Payment method");
             clearForm();
         });
         task.setOnFailed(e -> {
@@ -232,44 +232,6 @@ public class MoneyDonationController {
     private static void showWhen(Node node, boolean show) {
         node.setVisible(show);
         node.setManaged(show);
-    }
-
-    private void showReceipt(Receipt receipt) {
-        FontIcon icon = new FontIcon("mdi2c-check-circle");
-        icon.setIconSize(48);
-        icon.getStyleClass().add("success-icon");
-
-        Label title = new Label("Thank you, " + receipt.getUserName() + "!");
-        title.getStyleClass().add("h3");
-        Label caption = new Label("Your donation has been received.");
-        caption.getStyleClass().add("caption");
-
-        GridPane rows = new GridPane();
-        rows.setHgap(24);
-        rows.setVgap(8);
-        addReceiptRow(rows, 0, "Receipt No.", receipt.getReceiptId());
-        addReceiptRow(rows, 1, "Amount", String.format("EGP %,.2f", receipt.getAmount()));
-        addReceiptRow(rows, 2, "Payment method", receipt.getPaymentMethod());
-        addReceiptRow(rows, 3, "Date", receipt.getFormattedDate());
-
-        VBox content = new VBox(12, icon, title, caption, rows);
-        content.setStyle("-fx-padding: 16 24 8 24;");
-
-        Dialog<Void> dialog = new Dialog<>();
-        dialog.initOwner(donateButton.getScene().getWindow());
-        dialog.setTitle("Donation Receipt");
-        dialog.getDialogPane().getStylesheets().addAll(donateButton.getScene().getStylesheets());
-        dialog.getDialogPane().setContent(content);
-        dialog.getDialogPane().getButtonTypes().add(new ButtonType("Done", ButtonBar.ButtonData.OK_DONE));
-        dialog.showAndWait();
-    }
-
-    private static void addReceiptRow(GridPane grid, int row, String key, String value) {
-        Label keyLabel = new Label(key);
-        keyLabel.getStyleClass().add("summary-key");
-        Label valueLabel = new Label(value);
-        valueLabel.getStyleClass().add("summary-value");
-        grid.addRow(row, keyLabel, valueLabel);
     }
 
     private void clearForm() {

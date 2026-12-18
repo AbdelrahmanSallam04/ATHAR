@@ -2,6 +2,7 @@ package com.nonprofit.controller;
 
 import com.nonprofit.model.*;
 import com.nonprofit.service.InKindDonationService;
+import com.nonprofit.view.ReceiptDialog;
 import com.nonprofit.view.Toast;
 import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.property.SimpleStringProperty;
@@ -517,7 +518,7 @@ public class InKindDonationController {
             Receipt receipt = task.getValue();
             receipt.printReceipt();
             Toast.success(submitButton, "Donation request recorded successfully!");
-            showConfirmationDialog(receipt);
+            ReceiptDialog.show(submitButton, receipt, "Your in-kind donation request has been recorded.", "Fulfillment method");
 
             // Clear data ONLY AFTER PROCEEDING!
             clearForm();
@@ -606,48 +607,6 @@ public class InKindDonationController {
         }
 
         summaryTotalCount.setText(totalCount + " Items");
-    }
-
-    private void showConfirmationDialog(Receipt receipt) {
-        FontIcon icon = new FontIcon("mdi2c-check-circle");
-        icon.setIconSize(48);
-        icon.getStyleClass().add("success-icon");
-
-        Label title = new Label("Thank you, " + receipt.getUserName() + "!");
-        title.getStyleClass().add("h2");
-        Label subtitle = new Label("Your in-kind donation request has been recorded.");
-        subtitle.getStyleClass().add("caption");
-
-        GridPane grid = new GridPane();
-        grid.setHgap(20);
-        grid.setVgap(10);
-        addReceiptRow(grid, 0, "Receipt / Tracking ID", receipt.getReceiptId());
-        addReceiptRow(grid, 1, "Fulfillment Method", receipt.getPaymentMethod());
-        addReceiptRow(grid, 2, "Items Summary", receipt.getDescription());
-        if (!receipt.getDetails().isEmpty()) {
-            addReceiptRow(grid, 3, "Instructions", receipt.getDetails());
-        }
-        addReceiptRow(grid, 4, "Date & Time", receipt.getFormattedDate());
-
-        VBox content = new VBox(14, icon, title, subtitle, grid);
-        content.setStyle("-fx-padding: 20 28 12 28; -fx-pref-width: 540px;");
-
-        Dialog<Void> dialog = new Dialog<>();
-        dialog.initOwner(submitButton.getScene().getWindow());
-        dialog.setTitle("Donation Confirmation Voucher");
-        dialog.getDialogPane().getStylesheets().addAll(submitButton.getScene().getStylesheets());
-        dialog.getDialogPane().setContent(content);
-        dialog.getDialogPane().getButtonTypes().add(new ButtonType("Done", ButtonBar.ButtonData.OK_DONE));
-        dialog.showAndWait();
-    }
-
-    private static void addReceiptRow(GridPane grid, int row, String key, String value) {
-        Label keyLabel = new Label(key);
-        keyLabel.getStyleClass().add("summary-key");
-        Label valueLabel = new Label(value);
-        valueLabel.getStyleClass().add("summary-value");
-        valueLabel.setWrapText(true);
-        grid.addRow(row, keyLabel, valueLabel);
     }
 
     private void setBusy(boolean busy) {
