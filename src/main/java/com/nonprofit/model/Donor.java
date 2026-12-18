@@ -1,5 +1,6 @@
 package com.nonprofit.model;
 
+import com.nonprofit.pattern.template.donation.Donation;
 import jakarta.persistence.*;
 import java.util.ArrayList;
 import java.util.List;
