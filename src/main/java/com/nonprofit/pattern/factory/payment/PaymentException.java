@@ -1,4 +1,4 @@
-package com.nonprofit.factory.payment;
+package com.nonprofit.pattern.factory.payment;
 
 /**
  * Thrown when a payment is rejected (invalid amount, invalid check or card details).

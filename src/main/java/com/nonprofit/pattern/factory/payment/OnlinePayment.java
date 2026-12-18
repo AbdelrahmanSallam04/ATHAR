@@ -1,4 +1,4 @@
-package com.nonprofit.factory.payment;
+package com.nonprofit.pattern.factory.payment;
 
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;

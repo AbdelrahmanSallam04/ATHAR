@@ -1,6 +1,6 @@
 package com.nonprofit.service;
 
-import com.nonprofit.factory.payment.PaymentCreator;
+import com.nonprofit.pattern.factory.payment.PaymentCreator;
 import com.nonprofit.model.Donation;
 import com.nonprofit.model.Donor;
 import com.nonprofit.model.MoneyDonation;
@@ -28,15 +28,14 @@ public class DonationService {
      * linked to the currently logged-in donor (from {@link UserSession}).
      * Never creates a duplicate donor row.
      *
-     * @throws com.nonprofit.factory.payment.PaymentException if the payment is rejected
+     * @throws com.nonprofit.pattern.factory.payment.PaymentException if the payment is
+     *                                                        rejected
      */
     public Receipt makeMoneyDonation(String donorName, String contact, double amount, PaymentCreator creator) {
         // Resolve the existing donor from the session instead of creating a new one
         Donor donor = resolveSessionDonor(donorName, contact);
 
         MoneyDonation donation = new MoneyDonation(amount);
-        // Use setDonor directly to avoid touching the lazy donationHistory collection
-        // on a detached donor (which would trigger a LazyInitializationException).
         donation.setDonor(donor);
         donation.setPaymentCreator(creator);
 
