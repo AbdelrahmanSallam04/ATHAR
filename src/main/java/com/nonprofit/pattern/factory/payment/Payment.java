@@ -1,4 +1,4 @@
-package com.nonprofit.factory.payment;
+package com.nonprofit.pattern.factory.payment;
 
 /**
  * Product interface of the Factory Method pattern.

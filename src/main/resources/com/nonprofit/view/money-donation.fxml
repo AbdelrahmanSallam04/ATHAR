@@ -52,6 +52,14 @@
                               styleClass="method-card" HBox.hgrow="ALWAYS">
                     <graphic><FontIcon iconLiteral="mdi2c-credit-card-outline" iconSize="26"/></graphic>
                 </ToggleButton>
+                <ToggleButton fx:id="instaPayOption" text="InstaPay" toggleGroup="$paymentMethodGroup"
+                              styleClass="method-card" HBox.hgrow="ALWAYS">
+                    <graphic><FontIcon iconLiteral="mdi2b-bank-transfer" iconSize="26"/></graphic>
+                </ToggleButton>
+                <ToggleButton fx:id="fawryOption" text="Fawry" toggleGroup="$paymentMethodGroup"
+                              styleClass="method-card" HBox.hgrow="ALWAYS">
+                    <graphic><FontIcon iconLiteral="mdi2s-storefront-outline" iconSize="26"/></graphic>
+                </ToggleButton>
             </HBox>
             <Label fx:id="methodError" styleClass="error-text"/>
 
@@ -99,6 +107,24 @@
                 <Label text="Simulated payment: card details are only validated and are never stored."
                        styleClass="alert-banner, info" wrapText="true">
                     <graphic><FontIcon iconLiteral="mdi2l-lock-outline" iconSize="18"/></graphic>
+                </Label>
+            </VBox>
+
+            <!-- InstaPay details -->
+            <VBox fx:id="instaPayDetailsBox" spacing="6">
+                <Label text="InstaPay address *" styleClass="field-label"/>
+                <TextField fx:id="instaPayAddressField" promptText="name@instapay"/>
+            </VBox>
+
+            <!-- Fawry details -->
+            <VBox fx:id="fawryDetailsBox" spacing="16">
+                <VBox spacing="6">
+                    <Label text="Mobile number *" styleClass="field-label"/>
+                    <TextField fx:id="fawryMobileField" promptText="01012345678"/>
+                </VBox>
+                <Label text="Simulated payment: a Fawry reference number is created and confirmed automatically."
+                       styleClass="alert-banner, info" wrapText="true">
+                    <graphic><FontIcon iconLiteral="mdi2i-information-outline" iconSize="18"/></graphic>
                 </Label>
             </VBox>
 

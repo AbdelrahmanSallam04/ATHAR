@@ -1,7 +1,7 @@
 package com.nonprofit.model;
 
-import com.nonprofit.factory.payment.Payment;
-import com.nonprofit.factory.payment.PaymentCreator;
+import com.nonprofit.pattern.factory.payment.Payment;
+import com.nonprofit.pattern.factory.payment.PaymentCreator;
 import jakarta.persistence.*;
 
 /**
@@ -33,7 +33,7 @@ public class MoneyDonation extends Donation {
     }
 
     /**
-     * @throws com.nonprofit.factory.payment.PaymentException if the payment is rejected
+     * @throws com.nonprofit.pattern.factory.payment.PaymentException if the payment is rejected
      */
     @Override
     public Receipt processDonation() {

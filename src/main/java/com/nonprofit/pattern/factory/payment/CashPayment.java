@@ -1,4 +1,4 @@
-package com.nonprofit.factory.payment;
+package com.nonprofit.pattern.factory.payment;
 
 /**
  * Concrete product: cash handed in at the organization.

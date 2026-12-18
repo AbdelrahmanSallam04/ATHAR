@@ -1,10 +1,12 @@
 package com.nonprofit.controller;
 
-import com.nonprofit.factory.payment.CashPaymentCreator;
-import com.nonprofit.factory.payment.CheckPaymentCreator;
-import com.nonprofit.factory.payment.OnlinePaymentCreator;
-import com.nonprofit.factory.payment.PaymentCreator;
-import com.nonprofit.factory.payment.PaymentException;
+import com.nonprofit.pattern.factory.payment.CashPaymentCreator;
+import com.nonprofit.pattern.factory.payment.CheckPaymentCreator;
+import com.nonprofit.pattern.factory.payment.FawryPaymentCreator;
+import com.nonprofit.pattern.factory.payment.InstaPayPaymentCreator;
+import com.nonprofit.pattern.factory.payment.OnlinePaymentCreator;
+import com.nonprofit.pattern.factory.payment.PaymentCreator;
+import com.nonprofit.pattern.factory.payment.PaymentException;
 import com.nonprofit.model.Donor;
 import com.nonprofit.model.Receipt;
 import com.nonprofit.service.DonationService;
@@ -37,6 +39,8 @@ public class MoneyDonationController {
     @FXML private ToggleButton cashOption;
     @FXML private ToggleButton checkOption;
     @FXML private ToggleButton onlineOption;
+    @FXML private ToggleButton instaPayOption;
+    @FXML private ToggleButton fawryOption;
     @FXML private Label methodError;
 
     @FXML private GridPane checkDetailsBox;
@@ -48,6 +52,12 @@ public class MoneyDonationController {
     @FXML private TextField cardNumberField;
     @FXML private TextField expiryField;
     @FXML private PasswordField cvvField;
+
+    @FXML private VBox instaPayDetailsBox;
+    @FXML private TextField instaPayAddressField;
+
+    @FXML private VBox fawryDetailsBox;
+    @FXML private TextField fawryMobileField;
 
     @FXML private Label paymentErrorBanner;
 
@@ -76,6 +86,10 @@ public class MoneyDonationController {
         showWhen(onlineDetailsBox, onlineOption.selectedProperty().get());
         checkOption.selectedProperty().addListener((obs, was, is) -> showWhen(checkDetailsBox, is));
         onlineOption.selectedProperty().addListener((obs, was, is) -> showWhen(onlineDetailsBox, is));
+        showWhen(instaPayDetailsBox, instaPayOption.isSelected());
+        showWhen(fawryDetailsBox, fawryOption.isSelected());
+        instaPayOption.selectedProperty().addListener((obs, was, is) -> showWhen(instaPayDetailsBox, is));
+        fawryOption.selectedProperty().addListener((obs, was, is) -> showWhen(fawryDetailsBox, is));
 
         // Messages take no space while empty
         for (Label label : new Label[]{amountError, methodError, paymentErrorBanner}) {
@@ -161,6 +175,10 @@ public class MoneyDonationController {
         } else if (selected == onlineOption) {
             return new OnlinePaymentCreator(cardHolderField.getText(), cardNumberField.getText(),
                     expiryField.getText(), cvvField.getText());
+        } else if (selected == instaPayOption) {
+            return new InstaPayPaymentCreator(instaPayAddressField.getText());
+        } else if (selected == fawryOption) {
+            return new FawryPaymentCreator(fawryMobileField.getText());
         }
         return null;
     }
@@ -256,7 +274,8 @@ public class MoneyDonationController {
 
     private void clearForm() {
         for (TextField field : new TextField[]{amountField,
-                checkNumberField, bankNameField, cardHolderField, cardNumberField, expiryField}) {
+                checkNumberField, bankNameField, cardHolderField, cardNumberField, expiryField,
+                instaPayAddressField, fawryMobileField}) {
             field.clear();
         }
         cvvField.clear();
