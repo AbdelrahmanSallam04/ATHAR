@@ -3,6 +3,11 @@ package com.nonprofit.model;
 import com.nonprofit.pattern.template.donation.ClothesDonation;
 import jakarta.persistence.*;
 
+/**
+ * Represents a single clothing item donated to the organization.
+ * Pure donation item entity: stores no reference to any Need.
+ * Lifecycle: STILL_PENDING -> AVAILABLE -> GIVEN_AWAY.
+ */
 @Entity
 @Table(name = "clothing_item")
 public class ClothingItem {
@@ -16,30 +21,56 @@ public class ClothingItem {
     @JoinColumn(name = "donation_id", nullable = false)
     private ClothesDonation donation;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "clothing_type", nullable = false)
-    private String clothingType;
+    private ClothingCategory category;
 
-    @Column(name = "gender_category")
-    private String genderCategory = "Unisex"; // "Men", "Women", "Kids", "Unisex"
+    @Enumerated(EnumType.STRING)
+    @Column(name = "gender_category", nullable = false)
+    private GenderCategory gender = GenderCategory.UNISEX;
 
-    @Column(name = "size")
-    private String size = "M"; // "S", "M", "L", "XL", "Kids"
+    @Enumerated(EnumType.STRING)
+    @Column(name = "size", nullable = false)
+    private ClothingSize size = ClothingSize.M;
 
-    @Column(name = "quantity", nullable = false)
-    private int quantity = 1;
+    @Column(name = "description")
+    private String description;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "item_status", nullable = false)
+    private ItemStatus status = ItemStatus.STILL_PENDING;
 
     public ClothingItem() {
     }
 
-    public ClothingItem(String clothingType, String genderCategory, String size, int quantity) {
-        this.clothingType = clothingType;
-        this.genderCategory = genderCategory;
-        this.size = size;
-        this.quantity = quantity;
+    public ClothingItem(ClothingCategory category, GenderCategory gender, ClothingSize size, String description) {
+        this.category = category;
+        this.gender = gender != null ? gender : GenderCategory.UNISEX;
+        this.size = size != null ? size : ClothingSize.M;
+        this.description = description != null ? description.trim() : "";
+        this.status = ItemStatus.STILL_PENDING;
     }
 
-    public String getDescription() {
-        return quantity + "x " + clothingType + " (" + genderCategory + ", Size " + size + ")";
+    public boolean isAvailable() {
+        return status == ItemStatus.AVAILABLE;
+    }
+
+    /** Marks this item as physically received and ready for allocation (or restores it on undo). */
+    public void markAvailable() {
+        this.status = ItemStatus.AVAILABLE;
+    }
+
+    /** Marks this item as given away to fulfill a beneficiary need. */
+    public void markGivenAway() {
+        this.status = ItemStatus.GIVEN_AWAY;
+    }
+
+    public String getSummary() {
+        String cat = category != null ? category.getDisplayName() : "Clothing";
+        String gen = gender != null ? gender.getDisplayName() : "Unisex";
+        String sz = size != null ? size.getDisplayName() : "M";
+        String note = (description != null && !description.isBlank()) ? " — " + description : "";
+        return cat + " (" + gen + ", Size " + sz + ")" + note;
     }
 
     public Long getId() {
@@ -54,36 +85,48 @@ public class ClothingItem {
         this.donation = donation;
     }
 
-    public String getClothingType() {
-        return clothingType;
+    public ClothingCategory getCategory() {
+        return category;
     }
 
-    public void setClothingType(String clothingType) {
-        this.clothingType = clothingType;
+    public void setCategory(ClothingCategory category) {
+        this.category = category;
     }
 
-    public String getGenderCategory() {
-        return genderCategory;
+    public GenderCategory getGender() {
+        return gender;
     }
 
-    public void setGenderCategory(String genderCategory) {
-        this.genderCategory = genderCategory;
+    public void setGender(GenderCategory gender) {
+        this.gender = gender;
     }
 
-    public String getSize() {
+    public ClothingSize getSize() {
         return size;
     }
 
-    public void setSize(String size) {
+    public void setSize(ClothingSize size) {
         this.size = size;
     }
 
-    public int getQuantity() {
-        return quantity;
+    public String getDescription() {
+        return description;
     }
 
-    public void setQuantity(int quantity) {
-        this.quantity = quantity;
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    public ItemStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(ItemStatus status) {
+        this.status = status;
+    }
+
+    @Override
+    public String toString() {
+        return (id != null ? "#" + id + " " : "") + getSummary();
     }
 }
-
