@@ -21,7 +21,7 @@ public class FoodItem {
     @JoinColumn(name = "donation_id", nullable = false)
     private FoodDonation donation;
 
-    @Enumerated(EnumType.STRING)
+    @Convert(converter = EnumConverters.FoodTypeConverter.class)
     @Column(name = "food_type", nullable = false)
     private FoodType foodType;
 
