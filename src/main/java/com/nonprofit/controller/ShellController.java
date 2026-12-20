@@ -5,6 +5,9 @@ import com.nonprofit.util.UserSession;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Toggle;
 import javafx.scene.control.ToggleButton;
@@ -13,6 +16,7 @@ import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Rectangle;
+import javafx.stage.Stage;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.io.IOException;
@@ -52,6 +56,7 @@ public class ShellController {
     @FXML private Label sidebarUserName;
     @FXML private Label sidebarUserRole;
     @FXML private Label topbarAvatar;
+    @FXML private Button logoutButton;
 
     @FXML
     private void initialize() {
@@ -80,9 +85,33 @@ public class ShellController {
         }
     }
 
-    /** Re-reads the logged-in donor, e.g. after the profile was edited. */
+    /** Re-reads the logged-in user, e.g. after the profile was edited. */
     public void refreshUserInfo() {
         populateUserInfo();
+    }
+
+    /** Clears the active user session and returns to the Login / Signup screen. */
+    @FXML
+    private void onLogout() {
+        UserSession.clear();
+        try {
+            Parent loginRoot = FXMLLoader.load(getClass().getResource("/com/nonprofit/view/login.fxml"));
+            Scene scene = logoutButton.getScene();
+            if (scene != null) {
+                scene.setRoot(loginRoot);
+                if (scene.getWindow() instanceof Stage stage) {
+                    stage.setTitle("ATHAR – Sign In");
+                    stage.setMinWidth(440);
+                    stage.setMinHeight(600);
+                    stage.setWidth(520);
+                    stage.setHeight(780);
+                    stage.centerOnScreen();
+                }
+            }
+        } catch (IOException e) {
+            e.printStackTrace();
+            contentArea.getChildren().setAll(new Label("Could not return to sign-in screen: " + e.getMessage()));
+        }
     }
 
     private void configureNavigationForRole() {

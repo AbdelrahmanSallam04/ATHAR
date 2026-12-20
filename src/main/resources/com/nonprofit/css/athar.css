@@ -215,6 +215,19 @@
     -fx-font-size: 12px;
 }
 
+.sidebar-logout {
+    -fx-text-fill: rgba(255, 255, 255, 0.82);
+}
+
+.sidebar-logout:hover {
+    -fx-background-color: rgba(180, 35, 24, 0.35);
+    -fx-text-fill: white;
+}
+
+.sidebar-logout:hover .ikonli-font-icon {
+    -fx-icon-color: #FDA29B;
+}
+
 .topbar {
     -fx-background-color: -athar-surface;
     -fx-border-color: -athar-border;
