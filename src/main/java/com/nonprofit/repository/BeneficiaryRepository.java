@@ -146,7 +146,10 @@ public class BeneficiaryRepository {
             tx.commit();
         } catch (RuntimeException e) {
             if (tx != null && tx.isActive()) {
-                tx.rollback();
+                try {
+                    tx.rollback();
+                } catch (Exception ignored) {
+                }
             }
             throw e;
         }
@@ -164,7 +167,10 @@ public class BeneficiaryRepository {
             tx.commit();
         } catch (RuntimeException e) {
             if (tx != null && tx.isActive()) {
-                tx.rollback();
+                try {
+                    tx.rollback();
+                } catch (Exception ignored) {
+                }
             }
             throw e;
         }
@@ -215,13 +221,16 @@ public class BeneficiaryRepository {
             if (managed == null) {
                 throw new IllegalStateException("Beneficiary not found (ID: " + beneficiaryId + ").");
             }
-            need.setBeneficiary(managed);
+            managed.requestNeed(need);
             session.persist(need);
             tx.commit();
             return need;
         } catch (RuntimeException e) {
             if (tx != null && tx.isActive()) {
-                tx.rollback();
+                try {
+                    tx.rollback();
+                } catch (Exception ignored) {
+                }
             }
             throw e;
         }
@@ -239,7 +248,10 @@ public class BeneficiaryRepository {
             tx.commit();
         } catch (RuntimeException e) {
             if (tx != null && tx.isActive()) {
-                tx.rollback();
+                try {
+                    tx.rollback();
+                } catch (Exception ignored) {
+                }
             }
             throw e;
         }
@@ -262,7 +274,10 @@ public class BeneficiaryRepository {
             tx.commit();
         } catch (RuntimeException e) {
             if (tx != null && tx.isActive()) {
-                tx.rollback();
+                try {
+                    tx.rollback();
+                } catch (Exception ignored) {
+                }
             }
             throw e;
         }
@@ -290,7 +305,10 @@ public class BeneficiaryRepository {
             tx.commit();
         } catch (RuntimeException e) {
             if (tx != null && tx.isActive()) {
-                tx.rollback();
+                try {
+                    tx.rollback();
+                } catch (Exception ignored) {
+                }
             }
             throw e;
         }
@@ -318,7 +336,10 @@ public class BeneficiaryRepository {
             tx.commit();
         } catch (RuntimeException e) {
             if (tx != null && tx.isActive()) {
-                tx.rollback();
+                try {
+                    tx.rollback();
+                } catch (Exception ignored) {
+                }
             }
             throw e;
         }
@@ -364,7 +385,10 @@ public class BeneficiaryRepository {
             tx.commit();
         } catch (RuntimeException e) {
             if (tx != null && tx.isActive()) {
-                tx.rollback();
+                try {
+                    tx.rollback();
+                } catch (Exception ignored) {
+                }
             }
             throw e;
         }

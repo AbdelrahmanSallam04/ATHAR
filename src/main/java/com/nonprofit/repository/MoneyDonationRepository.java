@@ -32,7 +32,10 @@ public class MoneyDonationRepository {
             return donation;
         } catch (RuntimeException e) {
             if (tx != null && tx.isActive()) {
-                tx.rollback();
+                try {
+                    tx.rollback();
+                } catch (Exception ignored) {
+                }
             }
             throw e;
         }
@@ -60,7 +63,10 @@ public class MoneyDonationRepository {
             return donation;
         } catch (RuntimeException e) {
             if (tx != null && tx.isActive()) {
-                tx.rollback();
+                try {
+                    tx.rollback();
+                } catch (Exception ignored) {
+                }
             }
             throw e;
         }
@@ -85,7 +91,10 @@ public class MoneyDonationRepository {
             return donation;
         } catch (RuntimeException e) {
             if (tx != null && tx.isActive()) {
-                tx.rollback();
+                try {
+                    tx.rollback();
+                } catch (Exception ignored) {
+                }
             }
             throw e;
         }

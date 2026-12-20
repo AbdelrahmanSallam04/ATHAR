@@ -20,7 +20,10 @@ public class OrganizationFundRepository {
             return fund;
         } catch (RuntimeException e) {
             if (tx != null && tx.isActive()) {
-                tx.rollback();
+                try {
+                    tx.rollback();
+                } catch (Exception ignored) {
+                }
             }
             throw e;
         }

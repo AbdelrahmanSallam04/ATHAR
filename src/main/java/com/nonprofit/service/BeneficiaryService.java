@@ -27,6 +27,7 @@ import com.nonprofit.pattern.template.donation.Donation;
 import com.nonprofit.repository.BeneficiaryRepository;
 import com.nonprofit.repository.OrganizationFundRepository;
 import com.nonprofit.util.UserSession;
+import org.hibernate.Hibernate;
 
 import java.util.List;
 import java.util.Optional;
@@ -106,8 +107,9 @@ public class BeneficiaryService {
             throw new IllegalArgumentException("Requested amount must be greater than 0 EGP.");
         }
         FinancialNeed need = new FinancialNeed(amountEGP, description);
-        beneficiary.requestNeed(need);
-        return (FinancialNeed) repository.saveNeed(beneficiary.getId(), need);
+        FinancialNeed saved = (FinancialNeed) repository.saveNeed(beneficiary.getId(), need);
+        attachInMemoryIfInitialized(beneficiary, saved);
+        return saved;
     }
 
     public FoodNeed submitFoodNeed(Beneficiary beneficiary, FoodType foodType, int units, String description) {
@@ -119,8 +121,9 @@ public class BeneficiaryService {
             throw new IllegalArgumentException("Requested units must be at least 1.");
         }
         FoodNeed need = new FoodNeed(foodType, units, description);
-        beneficiary.requestNeed(need);
-        return (FoodNeed) repository.saveNeed(beneficiary.getId(), need);
+        FoodNeed saved = (FoodNeed) repository.saveNeed(beneficiary.getId(), need);
+        attachInMemoryIfInitialized(beneficiary, saved);
+        return saved;
     }
 
     public ClothingNeed submitClothingNeed(Beneficiary beneficiary, ClothingCategory category,
@@ -134,8 +137,17 @@ public class BeneficiaryService {
             throw new IllegalArgumentException("Requested units must be at least 1.");
         }
         ClothingNeed need = new ClothingNeed(category, gender, size, units, description);
-        beneficiary.requestNeed(need);
-        return (ClothingNeed) repository.saveNeed(beneficiary.getId(), need);
+        ClothingNeed saved = (ClothingNeed) repository.saveNeed(beneficiary.getId(), need);
+        attachInMemoryIfInitialized(beneficiary, saved);
+        return saved;
+    }
+
+    private static void attachInMemoryIfInitialized(Beneficiary beneficiary, Need saved) {
+        if (Hibernate.isInitialized(beneficiary.getNeeds())) {
+            beneficiary.requestNeed(saved);
+        } else {
+            saved.setBeneficiary(beneficiary);
+        }
     }
 
     private static void validateBeneficiary(Beneficiary beneficiary) {
