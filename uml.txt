@@ -1,0 +1,1002 @@
+---
+config:
+  markdownAutoWrap: false
+---
+classDiagram
+    direction TB
+
+    %% =====================================================================
+    %%  Database access — Proxy (Virtual + Protection)
+    %% =====================================================================
+    namespace Infrastructure {
+        class IDatabase {
+            <<interface>>
+            +executeQuery(query: String) ResultSet
+            +executeUpdate(query: String) int
+            +close()
+        }
+
+        class RealDatabaseConnection {
+            -Connection connection
+            +RealDatabaseConnection(url: String, username: String, password: String)
+            +executeQuery(query: String) ResultSet
+            +executeUpdate(query: String) int
+            +close()
+        }
+
+        class DatabaseProxy {
+            <<proxy>>
+            -RealDatabaseConnection realConnection
+            -String url
+            -String username
+            -String password
+            +DatabaseProxy(url: String, username: String, password: String)
+            +executeQuery(query: String) ResultSet
+            +executeUpdate(query: String) int
+            +close()
+            -getConnection() RealDatabaseConnection
+            -checkAllowed(query: String)
+            -log(query: String, millis: long)
+        }
+
+        class DatabaseConfig {
+            <<config>>
+            +database() IDatabase
+        }
+    }
+
+    %% =====================================================================
+    %%  Donations — Template Method
+    %% =====================================================================
+    namespace Donations {
+        class Donation {
+            <<abstract>>
+            #Donor donor
+            #LocalDateTime donatedAt
+            #DonationStatus status
+            #FulfillmentMethod fulfillmentMethod
+            #Address pickupAddress
+            #IDatabase database
+            +processDonation() Receipt
+            #validate() boolean*
+            #collect()*
+            #arrangeFulfillment()
+            #updateStatus()
+            #buildReceipt() Receipt*
+        }
+
+        class MoneyDonation {
+            -double amount
+            -PaymentCreator paymentCreator
+            -Fundraiser fundraiser
+            #validate() boolean
+            #collect()
+            #arrangeFulfillment()
+            #buildReceipt() Receipt
+        }
+
+        class FoodDonation {
+            -List~FoodItem~ items
+            +hasPerishableItems() boolean
+            #validate() boolean
+            #collect()
+            #buildReceipt() Receipt
+        }
+
+        class ClothesDonation {
+            -List~ClothingItem~ items
+            #validate() boolean
+            #collect()
+            #buildReceipt() Receipt
+        }
+
+        class FoodItem {
+            -FoodType foodType
+            -String description
+            -ItemStatus status
+            +isPerishable() boolean
+            +isAvailable() boolean
+            +markAvailable()
+            +markGivenAway()
+        }
+
+        class ClothingItem {
+            -ClothingCategory category
+            -GenderCategory gender
+            -ClothingSize size
+            -String description
+            -ItemStatus status
+            +isAvailable() boolean
+            +markAvailable()
+            +markGivenAway()
+        }
+
+        class ItemStatus {
+            <<enumeration>>
+            STILL_PENDING
+            AVAILABLE
+            GIVEN_AWAY
+        }
+
+        class FoodType {
+            <<enumeration>>
+            OIL
+            MILK
+            EGGS
+            BUTTER
+            PASTA
+            RICE
+            CHICKEN
+            MEAT
+        }
+
+        class ClothingCategory {
+            <<enumeration>>
+            SHOES
+            PANTS
+            T_SHIRT
+            SHIRT
+            HOODIE
+            JACKET
+            SHORTS
+        }
+
+        class GenderCategory {
+            <<enumeration>>
+            MEN
+            WOMEN
+            KIDS
+            UNISEX
+        }
+
+        class ClothingSize {
+            <<enumeration>>
+            XS
+            S
+            M
+            L
+            XL
+            XXL
+            KIDS
+        }
+
+        class OrganizationFund {
+            -double totalAvailable
+            -LocalDateTime lastUpdated
+            +deposit(amount: double)
+            +withdraw(amount: double)
+            +hasSufficientFunds(amount: double) boolean
+            +getTotalAvailable() double
+        }
+
+        class DonationStatus {
+            <<enumeration>>
+            PENDING
+            AWAITING_DROPOFF
+            RECEIVED
+            CANCELLED
+        }
+
+        class FulfillmentMethod {
+            <<enumeration>>
+            OFFICE_DROPOFF
+            COURIER_PICKUP
+        }
+
+        class Receipt {
+            -double amount
+            -String paymentMethod
+            -String description
+            -String details
+            -long timestamp
+            +Receipt(amount: double, paymentMethod: String, description: String, details: String, timestamp: long)
+            +printReceipt()
+        }
+    }
+
+    %% =====================================================================
+    %%  Payments — Factory Method + Adapter
+    %% =====================================================================
+    namespace Payments {
+        class PaymentCreator {
+            <<abstract>>
+            +createPayment() Payment*
+            +processPayment(amount: double)
+        }
+
+        class CashPaymentCreator {
+            +createPayment() Payment
+        }
+
+        class CheckPaymentCreator {
+            +createPayment() Payment
+        }
+
+        class OnlinePaymentCreator {
+            +createPayment() Payment
+        }
+
+        class InstaPayPaymentCreator {
+            +createPayment() Payment
+        }
+
+        class FawryPaymentCreator {
+            +createPayment() Payment
+        }
+
+        class Payment {
+            <<interface>>
+            +pay(amount: double)
+        }
+
+        class CashPayment {
+            +pay(amount: double)
+        }
+
+        class CheckPayment {
+            +pay(amount: double)
+        }
+
+        class OnlinePayment {
+            +pay(amount: double)
+        }
+
+        class InstaPayAdapter {
+            <<adapter>>
+            -InstaPayAPI instaPay
+            -String senderIpa
+            +InstaPayAdapter(instaPay: InstaPayAPI, senderIpa: String)
+            +pay(amount: double)
+        }
+
+        class FawryAdapter {
+            <<adapter>>
+            -FawryAPI fawry
+            -String customerMobile
+            +FawryAdapter(fawry: FawryAPI, customerMobile: String)
+            +pay(amount: double)
+        }
+
+        class InstaPayAPI {
+            <<external>>
+            +sendTransfer(senderIpa: String, receiverIpa: String, amountEGP: double) boolean
+        }
+
+        class FawryAPI {
+            <<external>>
+            +createReferenceNumber(customerMobile: String, amountEGP: double) String
+            +confirmPayment(referenceNumber: String) boolean
+        }
+    }
+
+    %% =====================================================================
+    %%  Events — Facade + Factory Method + Observer + State
+    %% =====================================================================
+    namespace Events {
+        class EventFacade {
+            <<facade>>
+            -EventScheduler scheduler
+            -AnnouncementPostObserver announcer
+            -IDatabase database
+            +createEvent(type: String) Event
+            +publishEvent(event: Event)
+            +registerForEvent(user: User, event: Event, ticketType: String, paymentCreator: PaymentCreator) Ticket
+            +startEvent(event: Event)
+            +completeEvent(event: Event)
+            +cancelEvent(event: Event, reason: String)
+            -selectCreator(type: String) EventCreator
+        }
+
+        class EventScheduler {
+            -List~Event~ scheduledEvents
+            +isAvailable(date: Date, location: String) boolean
+            +book(event: Event)
+            +release(event: Event)
+        }
+
+        class EventCreator {
+            <<abstract>>
+            +createEvent() Event*
+            +planEvent() Event
+        }
+
+        class FundraiserCreator {
+            +createEvent() Event
+        }
+
+        class WorkshopCreator {
+            +createEvent() Event
+        }
+
+        class OutreachProgramCreator {
+            +createEvent() Event
+        }
+
+        class Event {
+            <<abstract>>
+            #String name
+            #Date date
+            #String location
+            #int capacity
+            -IEventState draftState
+            -IEventState openState
+            -IEventState fullState
+            -IEventState ongoingState
+            -IEventState completedState
+            -IEventState cancelledState
+            -IEventState currentState
+            -Queue~User~ waitingList
+            -List~IEventObserver~ acceptedVolunteers
+            -List~IEventObserver~ attendees
+            -IEventObserver postObservers
+            -List~Task~ tasks
+            -List~VolunteerApplication~ applications
+            -List~Ticket~ tickets
+            +addAcceptedVolunteer(observer: IEventObserver)
+            +addAttendee(observer: IEventObserver)
+            +removeObserver(observer: IEventObserver)
+            +notifyAcceptedVolunteers(message: String)
+            +notifyAttendees(message: String)
+            +notifyPostObservers(message: String)
+            +addTask(task: Task)
+            +addApplication(application: VolunteerApplication)
+            +Event()
+            +publish()
+            +registerUser(user: User, ticketType: String, paymentCreator: PaymentCreator) Ticket
+            +cancelRegistration(ticket: Ticket)
+            +start()
+            +markAttendance(ticket: Ticket)
+            +complete()
+            +cancel(reason: String)
+            +setState(state: IEventState)
+            +getCurrentState() IEventState
+            +getDraftState() IEventState
+            +getOpenState() IEventState
+            +getFullState() IEventState
+            +getOngoingState() IEventState
+            +getCompletedState() IEventState
+            +getCancelledState() IEventState
+            +isFull() boolean
+        }
+
+        class Fundraiser {
+            -double targetAmount
+            -double amountRaised
+            -List~MoneyDonation~ donations
+            +addDonation(donation: MoneyDonation)
+        }
+
+        class Workshop {
+            -String instructor
+            -String materials
+        }
+
+        class OutreachProgram {
+            -String targetArea
+        }
+
+        class Ticket {
+            -String ticketType
+            -double basePrice
+            -double taxAmount
+            -boolean isAttended
+            +markAttended()
+        }
+
+        class IEventObserver {
+            <<interface>>
+            +update(event: Event, message: String)
+        }
+
+        class AnnouncementPostObserver {
+            +update(event: Event, message: String)
+            +createPost(event: Event, message: String) AnnouncementPost
+        }
+
+        class AnnouncementPost {
+            -String content
+            -Event event
+        }
+    }
+
+    %% =====================================================================
+    %%  Event lifecycle — State
+    %% =====================================================================
+    namespace EventStates {
+        class IEventState {
+            <<interface>>
+            +publish()
+            +registerUser(user: User, ticketType: String, paymentCreator: PaymentCreator) Ticket
+            +cancelRegistration(ticket: Ticket)
+            +start()
+            +markAttendance(ticket: Ticket)
+            +complete()
+            +cancel(reason: String)
+        }
+
+        class DraftState {
+            -Event event
+            +DraftState(event: Event)
+            +publish()
+            +registerUser(user: User, ticketType: String, paymentCreator: PaymentCreator) Ticket
+            +cancelRegistration(ticket: Ticket)
+            +start()
+            +markAttendance(ticket: Ticket)
+            +complete()
+            +cancel(reason: String)
+        }
+
+        class OpenState {
+            -Event event
+            +OpenState(event: Event)
+            +publish()
+            +registerUser(user: User, ticketType: String, paymentCreator: PaymentCreator) Ticket
+            +cancelRegistration(ticket: Ticket)
+            +start()
+            +markAttendance(ticket: Ticket)
+            +complete()
+            +cancel(reason: String)
+        }
+
+        class FullState {
+            -Event event
+            +FullState(event: Event)
+            +publish()
+            +registerUser(user: User, ticketType: String, paymentCreator: PaymentCreator) Ticket
+            +cancelRegistration(ticket: Ticket)
+            +start()
+            +markAttendance(ticket: Ticket)
+            +complete()
+            +cancel(reason: String)
+        }
+
+        class OngoingState {
+            -Event event
+            +OngoingState(event: Event)
+            +publish()
+            +registerUser(user: User, ticketType: String, paymentCreator: PaymentCreator) Ticket
+            +cancelRegistration(ticket: Ticket)
+            +start()
+            +markAttendance(ticket: Ticket)
+            +complete()
+            +cancel(reason: String)
+        }
+
+        class CompletedState {
+            -Event event
+            +CompletedState(event: Event)
+            +publish()
+            +registerUser(user: User, ticketType: String, paymentCreator: PaymentCreator) Ticket
+            +cancelRegistration(ticket: Ticket)
+            +start()
+            +markAttendance(ticket: Ticket)
+            +complete()
+            +cancel(reason: String)
+        }
+
+        class CancelledState {
+            -Event event
+            +CancelledState(event: Event)
+            +publish()
+            +registerUser(user: User, ticketType: String, paymentCreator: PaymentCreator) Ticket
+            +cancelRegistration(ticket: Ticket)
+            +start()
+            +markAttendance(ticket: Ticket)
+            +complete()
+            +cancel(reason: String)
+        }
+    }
+
+    %% =====================================================================
+    %%  Users
+    %% =====================================================================
+    namespace Users {
+        class User {
+            <<abstract>>
+            #String name
+            #String contactInfo
+            #List~Address~ savedAddresses
+            -ICommunication communicationPreference
+            +addAddress(address: Address)
+            +update(event: Event, message: String)
+        }
+
+        class Donor {
+            -List~Donation~ donationHistory
+            -List~Ticket~ tickets
+            +makeDonation(donation: Donation)
+        }
+
+        class Volunteer {
+            -List~String~ skills
+            -List~String~ preferences
+            -int volunteerHours
+            -List~Task~ assignedTasks
+            -List~VolunteerApplication~ applications
+            -List~Certificate~ certificates
+            -List~Ticket~ tickets
+            +applyForEvent(event: Event) VolunteerApplication
+            +assignTask(task: Task)
+            +unassignTask(task: Task)
+            +removeCertificate(certificate: Certificate)
+        }
+
+        class Beneficiary {
+            -List~Need~ needs
+            -List~Ticket~ tickets
+            +requestNeed(need: Need)
+            +getFulfilledNeeds() List~Need~
+        }
+
+        class EventManager {
+            -EventFacade eventFacade
+            -List~Event~ managedEvents
+            -CommandInvoker invoker
+            +createEvent() Event
+            +cancelEvent(event: Event, reason: String)
+            +publishEvent(event: Event)
+            +startEvent(event: Event)
+            +completeEvent(event: Event)
+            +trackApplications(event: Event) List~VolunteerApplication~
+            +approveApplication(application: VolunteerApplication)
+            +rejectApplication(application: VolunteerApplication)
+            +assignVolunteerToTask(volunteer: Volunteer, task: Task)
+            +issueCertificate(volunteer: Volunteer, event: Event) Certificate
+            +undoLastAction()
+        }
+
+        class BeneficiaryManager {
+            -List~Beneficiary~ beneficiaries
+            -CommandInvoker invoker
+            -IDatabase database
+            +approveNeed(beneficiary: Beneficiary, need: Need)
+            +rejectNeed(beneficiary: Beneficiary, need: Need)
+            +fulfillFinancialNeed(beneficiary: Beneficiary, need: FinancialNeed, fund: OrganizationFund, amount: double)
+            +fulfillFoodNeed(beneficiary: Beneficiary, need: FoodNeed, items: List~FoodItem~)
+            +fulfillClothingNeed(beneficiary: Beneficiary, need: ClothingNeed, items: List~ClothingItem~)
+            +generateReport(beneficiary: Beneficiary, report: IBeneficiaryReport) String
+            +undoLastAction()
+        }
+
+        class Admin {
+            +createEventManager(name: String, contactInfo: String) EventManager
+            +createBeneficiaryManager(name: String, contactInfo: String) BeneficiaryManager
+        }
+
+        class Address {
+            -String locationType
+            -String city
+            -String streetAddress
+            -String building
+            -String floor
+            -String apartment
+            -String notes
+            +isValid() boolean
+        }
+    }
+
+    %% =====================================================================
+    %%  Communication — Strategy
+    %% =====================================================================
+    namespace Communication {
+        class ICommunication {
+            <<interface>>
+            +send(message: String, user: User)
+        }
+
+        class EmailCommunication {
+            +send(message: String, user: User)
+        }
+
+        class SMSCommunication {
+            +send(message: String, user: User)
+        }
+    }
+
+    %% =====================================================================
+    %%  Volunteering
+    %% =====================================================================
+    namespace Volunteering {
+        class VolunteerApplication {
+            -String status
+            -Volunteer volunteer
+            -Event event
+            +updateStatus(status: String)
+        }
+
+        class Task {
+            -String description
+            -List~String~ requiredSkills
+        }
+
+        class Certificate {
+            -String certificateId
+            -Date issueDate
+            -Event event
+            +generateCertificate()
+        }
+    }
+
+    %% =====================================================================
+    %%  Beneficiaries — Decorator (reports)
+    %% =====================================================================
+    namespace Beneficiaries {
+        class NeedCategory {
+            <<enumeration>>
+            FINANCIAL
+            FOOD
+            CLOTHING
+        }
+
+        class NeedStatus {
+            <<enumeration>>
+            PENDING
+            APPROVED
+            REJECTED
+            COVERED
+        }
+
+        class Need {
+            <<abstract>>
+            #String description
+            #NeedStatus status
+            #LocalDateTime requestedAt
+            #LocalDateTime fulfilledAt
+            +approve()
+            +reject()
+            +setStatus(status: NeedStatus)
+            +isCovered() boolean
+            +clearFulfillment()*
+            +getCategory() NeedCategory*
+            +getSummary() String*
+            +getFulfillmentSummary() String*
+        }
+
+        class FinancialNeed {
+            -double requestedAmount
+            -Double allocatedAmount
+            +markFulfilled(amount: double)
+            +clearFulfillment()
+            +getCategory() NeedCategory
+            +getSummary() String
+            +getFulfillmentSummary() String
+        }
+
+        class FoodNeed {
+            -FoodType foodType
+            -int requestedUnits
+            -List~FoodItem~ allocatedItems
+            +markFulfilled(items: List~FoodItem~)
+            +clearFulfillment()
+            +getCategory() NeedCategory
+            +getSummary() String
+            +getFulfillmentSummary() String
+        }
+
+        class ClothingNeed {
+            -ClothingCategory clothingCategory
+            -GenderCategory gender
+            -ClothingSize size
+            -int requestedUnits
+            -List~ClothingItem~ allocatedItems
+            +markFulfilled(items: List~ClothingItem~)
+            +clearFulfillment()
+            +getCategory() NeedCategory
+            +getSummary() String
+            +getFulfillmentSummary() String
+        }
+
+        class IBeneficiaryReport {
+            <<interface>>
+            +generate(beneficiary: Beneficiary) String
+        }
+
+        class BaseBeneficiaryReport {
+            +generate(beneficiary: Beneficiary) String
+        }
+
+        class ReportDecorator {
+            <<abstract>>
+            #IBeneficiaryReport wrappedReport
+            +ReportDecorator(report: IBeneficiaryReport)
+            +generate(beneficiary: Beneficiary) String
+        }
+
+        class NeedsSectionDecorator {
+            +NeedsSectionDecorator(report: IBeneficiaryReport)
+            +generate(beneficiary: Beneficiary) String
+        }
+
+        class ReceivedSectionDecorator {
+            +ReceivedSectionDecorator(report: IBeneficiaryReport)
+            +generate(beneficiary: Beneficiary) String
+        }
+
+        class CoverageSummaryDecorator {
+            +CoverageSummaryDecorator(report: IBeneficiaryReport)
+            +generate(beneficiary: Beneficiary) String
+        }
+    }
+
+    %% =====================================================================
+    %%  Manager actions — Command
+    %% =====================================================================
+    namespace Commands {
+        class IManagerCommand {
+            <<interface>>
+            +execute()
+            +undo()
+            +getDescription() String
+        }
+
+        class CommandInvoker {
+            -Stack~IManagerCommand~ history
+            +executeCommand(command: IManagerCommand)
+            +undoLast()
+            +getHistory() List~IManagerCommand~
+        }
+
+        class ApproveApplicationCommand {
+            -VolunteerApplication application
+            -String previousStatus
+            +execute()
+            +undo()
+            +getDescription() String
+        }
+
+        class RejectApplicationCommand {
+            -VolunteerApplication application
+            -String previousStatus
+            +execute()
+            +undo()
+            +getDescription() String
+        }
+
+        class AssignTaskCommand {
+            -Volunteer volunteer
+            -Task task
+            +execute()
+            +undo()
+            +getDescription() String
+        }
+
+        class IssueCertificateCommand {
+            -Volunteer volunteer
+            -Event event
+            -Certificate issued
+            +execute()
+            +undo()
+            +getDescription() String
+        }
+
+        class ApproveNeedCommand {
+            -Need need
+            -NeedStatus previousStatus
+            +execute()
+            +undo()
+            +getDescription() String
+        }
+
+        class RejectNeedCommand {
+            -Need need
+            -NeedStatus previousStatus
+            +execute()
+            +undo()
+            +getDescription() String
+        }
+
+        class FulfillNeedCommand {
+            -Need need
+            -OrganizationFund fund
+            -Double amount
+            -List~FoodItem~ foodItems
+            -List~ClothingItem~ clothingItems
+            -NeedStatus previousStatus
+            +execute()
+            +undo()
+            +getDescription() String
+        }
+    }
+
+    %% =====================================================================
+    %%  Notes
+    %% =====================================================================
+    note for Donation "Template Method: processDonation() is final<br>validate → collect → arrangeFulfillment → updateStatus → buildReceipt<br>arrangeFulfillment() and updateStatus() are hooks"
+    note for EventFacade "Facade: one call per use case<br>createEvent: scheduler check → creator.planEvent() (starts in DraftState) → attach announcer → book<br>registerForEvent: event.registerUser() → current state decides → addAttendee() → confirm<br>cancelEvent: event.cancel(reason) → state moves to CancelledState and notifies everyone → release slot"
+    note for IEventState "State: Event (Context) delegates every request to currentState<br>e.g. publish() { currentState.publish(); }<br>Each concrete state implements all methods: allowed ones do the work, others print 'not allowed in this state'<br>States manage the next transition: event.setState(event.getOpenState())"
+    note for Event "Context: constructor creates all states once<br>draftState = new DraftState(this) ... cancelledState = new CancelledState(this)<br>currentState = draftState"
+    note for DatabaseProxy "Proxy (replaces Singleton): clients hold IDatabase and never see the real connection<br>Virtual: realConnection stays null until the first query, then is reused; reconnects if it dropped<br>Protection: checkAllowed() blocks DROP / TRUNCATE and DELETE or UPDATE without WHERE<br>Logging: every query is timed and logged<br>One instance: DatabaseConfig creates one DatabaseProxy at startup and passes it to every client"
+
+    %% =====================================================================
+    %%  Relationships — Database access (Proxy)
+    %% =====================================================================
+    IDatabase <|.. RealDatabaseConnection : real subject
+    IDatabase <|.. DatabaseProxy : proxy
+    DatabaseProxy --> RealDatabaseConnection : creates lazily and forwards to
+    DatabaseConfig ..> DatabaseProxy : creates once at startup
+    EventFacade --> IDatabase : saves events through
+    BeneficiaryManager --> IDatabase : saves needs / resources through
+    Donation --> IDatabase : saves donations through
+
+    %% =====================================================================
+    %%  Relationships — Donations
+    %% =====================================================================
+    Donation <|-- MoneyDonation : overrides steps
+    Donation <|-- FoodDonation : overrides steps
+    Donation <|-- ClothesDonation : overrides steps
+    FoodDonation "1" *-- "1..*" FoodItem : contains
+    ClothesDonation "1" *-- "1..*" ClothingItem : contains
+    FoodItem --> FoodType : type
+    FoodItem --> ItemStatus : status
+    ClothingItem --> ClothingCategory : category
+    ClothingItem --> GenderCategory : gender
+    ClothingItem --> ClothingSize : size
+    ClothingItem --> ItemStatus : status
+    Donation --> DonationStatus : status
+    Donation --> FulfillmentMethod : fulfilled by
+    Donation "*" --> "0..1" Address : pickup address
+    Donation ..> Receipt : generates
+    MoneyDonation --> PaymentCreator : uses
+    MoneyDonation ..> OrganizationFund : deposits into
+    Fundraiser "0..1" <-- "*" MoneyDonation : contributes to
+
+    %% =====================================================================
+    %%  Relationships — Payments
+    %% =====================================================================
+    PaymentCreator ..> Payment : creates
+    PaymentCreator <|-- CashPaymentCreator
+    PaymentCreator <|-- CheckPaymentCreator
+    PaymentCreator <|-- OnlinePaymentCreator
+    PaymentCreator <|-- InstaPayPaymentCreator
+    PaymentCreator <|-- FawryPaymentCreator
+    CashPaymentCreator ..> CashPayment : creates
+    CheckPaymentCreator ..> CheckPayment : creates
+    OnlinePaymentCreator ..> OnlinePayment : creates
+    InstaPayPaymentCreator ..> InstaPayAdapter : creates
+    FawryPaymentCreator ..> FawryAdapter : creates
+    Payment <|.. CashPayment
+    Payment <|.. CheckPayment
+    Payment <|.. OnlinePayment
+    Payment <|.. InstaPayAdapter : target
+    Payment <|.. FawryAdapter : target
+    InstaPayAdapter --> InstaPayAPI : adapts
+    FawryAdapter --> FawryAPI : adapts
+
+    %% =====================================================================
+    %%  Relationships — Events (Facade, Factory Method, Observer)
+    %% =====================================================================
+    EventManager --> EventFacade : creates / cancels events through
+    User ..> EventFacade : registers for events through
+    EventFacade --> EventCreator : selects and delegates creation
+    EventFacade --> EventScheduler : checks / books slot
+    EventFacade --> AnnouncementPostObserver : attaches to new events
+    EventFacade ..> Event : configures and notifies
+    EventScheduler o-- Event : booked
+    EventCreator ..> Event : creates
+    EventCreator <|-- FundraiserCreator
+    EventCreator <|-- WorkshopCreator
+    EventCreator <|-- OutreachProgramCreator
+    FundraiserCreator ..> Fundraiser : creates
+    WorkshopCreator ..> Workshop : creates
+    OutreachProgramCreator ..> OutreachProgram : creates
+    Event <|-- Fundraiser
+    Event <|-- Workshop
+    Event <|-- OutreachProgram
+    Event *-- Ticket : issues
+    Event ..> PaymentCreator : uses for ticket sales
+    Event ..> Receipt : generates
+    Ticket "*" --> "1" User : belongs to
+    Event o-- IEventObserver : notifies
+    IEventObserver <|.. User : implements
+    IEventObserver <|.. AnnouncementPostObserver : implements
+    AnnouncementPostObserver ..> AnnouncementPost : creates
+    AnnouncementPost "*" --> "1" Event : announces
+
+    %% =====================================================================
+    %%  Relationships — Event lifecycle (State)
+    %% =====================================================================
+    Event --> IEventState : currentState (delegates to)
+    IEventState <|.. DraftState
+    IEventState <|.. OpenState
+    IEventState <|.. FullState
+    IEventState <|.. OngoingState
+    IEventState <|.. CompletedState
+    IEventState <|.. CancelledState
+    Event *-- DraftState : stores
+    Event *-- OpenState : stores
+    Event *-- FullState : stores
+    Event *-- OngoingState : stores
+    Event *-- CompletedState : stores
+    Event *-- CancelledState : stores
+    DraftState o-- Event : event (manages transitions)
+    OpenState o-- Event : event (manages transitions)
+    FullState o-- Event : event (manages transitions)
+    OngoingState o-- Event : event (manages transitions)
+    CompletedState o-- Event : event (manages transitions)
+    CancelledState o-- Event : event (manages transitions)
+
+    %% =====================================================================
+    %%  Relationships — Users and Communication (Strategy)
+    %% =====================================================================
+    User <|-- Donor
+    User <|-- Volunteer
+    User <|-- Beneficiary
+    User <|-- EventManager
+    User <|-- BeneficiaryManager
+    User <|-- Admin
+    User "1" *-- "*" Address : saved addresses
+    Admin ..> EventManager : creates
+    Admin ..> BeneficiaryManager : creates
+    EventManager "1" --> "*" Event : manages
+    Donor "1" *-- "*" Donation : makes / donated by
+    User --> ICommunication : preference
+    ICommunication <|.. EmailCommunication
+    ICommunication <|.. SMSCommunication
+
+    %% =====================================================================
+    %%  Relationships — Volunteering
+    %% =====================================================================
+    Event *-- Task : contains
+    Task "*" -- "*" Volunteer : assigned to
+    Event "1" *-- "*" VolunteerApplication : receives
+    Volunteer "1" --> "*" VolunteerApplication : submits
+    Certificate "*" --> "1" Volunteer : awarded to
+    Certificate "*" --> "1" Event : awarded for
+
+    %% =====================================================================
+    %%  Relationships — Beneficiaries and Reports (Decorator)
+    %% =====================================================================
+    Beneficiary "1" *-- "*" Need : has
+    Need <|-- FinancialNeed
+    Need <|-- FoodNeed
+    Need <|-- ClothingNeed
+    Need --> NeedCategory : category
+    Need --> NeedStatus : status
+    FoodNeed --> FoodType : requests
+    FoodNeed "0..1" o-- "*" FoodItem : fulfilled by
+    ClothingNeed --> ClothingCategory : requests
+    ClothingNeed --> GenderCategory : requests
+    ClothingNeed --> ClothingSize : requests
+    ClothingNeed "0..1" o-- "*" ClothingItem : fulfilled by
+    FinancialNeed ..> OrganizationFund : funded by
+    BeneficiaryManager "1" --> "*" Beneficiary : manages
+    BeneficiaryManager ..> IBeneficiaryReport : requests reports from
+    IBeneficiaryReport ..> Beneficiary : reads
+    IBeneficiaryReport <|.. BaseBeneficiaryReport : implements
+    IBeneficiaryReport <|.. ReportDecorator : implements
+    ReportDecorator o-- IBeneficiaryReport : wraps
+    ReportDecorator <|-- NeedsSectionDecorator : extends
+    ReportDecorator <|-- ReceivedSectionDecorator : extends
+    ReportDecorator <|-- CoverageSummaryDecorator : extends
+
+    %% =====================================================================
+    %%  Relationships — Commands
+    %% =====================================================================
+    IManagerCommand <|.. ApproveApplicationCommand
+    IManagerCommand <|.. RejectApplicationCommand
+    IManagerCommand <|.. AssignTaskCommand
+    IManagerCommand <|.. IssueCertificateCommand
+    IManagerCommand <|.. ApproveNeedCommand
+    IManagerCommand <|.. RejectNeedCommand
+    IManagerCommand <|.. FulfillNeedCommand
+    CommandInvoker o-- IManagerCommand : history
+    EventManager --> CommandInvoker : invokes through
+    BeneficiaryManager --> CommandInvoker : invokes through
+    EventManager ..> ApproveApplicationCommand : creates
+    EventManager ..> RejectApplicationCommand : creates
+    EventManager ..> AssignTaskCommand : creates
+    EventManager ..> IssueCertificateCommand : creates
+    BeneficiaryManager ..> ApproveNeedCommand : creates
+    BeneficiaryManager ..> RejectNeedCommand : creates
+    BeneficiaryManager ..> FulfillNeedCommand : creates
+    ApproveApplicationCommand --> VolunteerApplication : receiver
+    RejectApplicationCommand --> VolunteerApplication : receiver
+    AssignTaskCommand --> Volunteer : receiver
+    IssueCertificateCommand --> Volunteer : receiver
+    IssueCertificateCommand ..> Certificate : creates
+    ApproveNeedCommand --> Need : receiver
+    RejectNeedCommand --> Need : receiver
+    FulfillNeedCommand --> Need : fulfills
+    FulfillNeedCommand --> OrganizationFund : withdraws from
+    FulfillNeedCommand --> FoodItem : marks given away
+    FulfillNeedCommand --> ClothingItem : marks given away
