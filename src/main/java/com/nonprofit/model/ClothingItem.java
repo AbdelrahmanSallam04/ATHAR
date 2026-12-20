@@ -21,15 +21,15 @@ public class ClothingItem {
     @JoinColumn(name = "donation_id", nullable = false)
     private ClothesDonation donation;
 
-    @Enumerated(EnumType.STRING)
+    @Convert(converter = EnumConverters.ClothingCategoryConverter.class)
     @Column(name = "clothing_type", nullable = false)
     private ClothingCategory category;
 
-    @Enumerated(EnumType.STRING)
+    @Convert(converter = EnumConverters.GenderCategoryConverter.class)
     @Column(name = "gender_category", nullable = false)
     private GenderCategory gender = GenderCategory.UNISEX;
 
-    @Enumerated(EnumType.STRING)
+    @Convert(converter = EnumConverters.ClothingSizeConverter.class)
     @Column(name = "size", nullable = false)
     private ClothingSize size = ClothingSize.M;
 
