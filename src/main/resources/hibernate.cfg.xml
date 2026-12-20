@@ -35,9 +35,14 @@
         <mapping class="com.nonprofit.pattern.template.donation.FoodDonation"/>
         <mapping class="com.nonprofit.model.ClothingItem"/>
         <mapping class="com.nonprofit.model.FoodItem"/>
+        <mapping class="com.nonprofit.model.OrganizationFund"/>
         <mapping class="com.nonprofit.pattern.template.donation.MoneyDonation"/>
         <mapping class="com.nonprofit.model.Volunteer"/>
         <mapping class="com.nonprofit.model.Beneficiary"/>
+        <mapping class="com.nonprofit.model.Need"/>
+        <mapping class="com.nonprofit.model.FinancialNeed"/>
+        <mapping class="com.nonprofit.model.FoodNeed"/>
+        <mapping class="com.nonprofit.model.ClothingNeed"/>
         <mapping class="com.nonprofit.model.EventManager"/>
         <mapping class="com.nonprofit.model.BeneficiaryManager"/>
     </session-factory>
