@@ -1,6 +1,6 @@
 package com.nonprofit.controller;
 
-import com.nonprofit.model.Donor;
+import com.nonprofit.model.User;
 import com.nonprofit.util.UserSession;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -31,11 +31,16 @@ public class ShellController {
     private static final Map<String, String> SCREENS = Map.of(
             "dashboard", "/com/nonprofit/view/dashboard.fxml",
             "donations", "/com/nonprofit/view/donation-types.fxml",
+            "beneficiary-portal", "/com/nonprofit/view/beneficiary-portal.fxml",
+            "beneficiary-management", "/com/nonprofit/view/beneficiary-management.fxml",
             "profile", "/com/nonprofit/view/profile.fxml");
 
     @FXML private ToggleGroup navGroup;
     @FXML private ToggleButton dashboardNav;
     @FXML private ToggleButton donationsNav;
+    @FXML private ToggleButton beneficiaryPortalNav;
+    @FXML private ToggleButton beneficiaryMgmtNav;
+    @FXML private ToggleButton profileNav;
     @FXML private Label pageTitle;
     @FXML private VBox contentArea;
     @FXML private ImageView logoImage;
@@ -52,6 +57,7 @@ public class ShellController {
     private void initialize() {
         loadLogo();
         populateUserInfo();
+        configureNavigationForRole();
 
         navGroup.selectedToggleProperty().addListener((obs, oldToggle, newToggle) -> {
             if (newToggle == null) {
@@ -79,15 +85,36 @@ public class ShellController {
         populateUserInfo();
     }
 
+    private void configureNavigationForRole() {
+        User user = UserSession.getCurrentUser();
+        String role = user != null && user.getRole() != null ? user.getRole().toUpperCase() : "DONOR";
+
+        boolean isDonor = "DONOR".equals(role);
+        boolean isBeneficiary = "BENEFICIARY".equals(role);
+        boolean isBeneficiaryManager = "BENEFICIARY_MANAGER".equals(role);
+
+        setNavVisible(donationsNav, isDonor);
+        setNavVisible(beneficiaryPortalNav, isBeneficiary);
+        setNavVisible(beneficiaryMgmtNav, isBeneficiaryManager);
+        setNavVisible(profileNav, isDonor);
+    }
+
+    private static void setNavVisible(ToggleButton button, boolean visible) {
+        if (button != null) {
+            button.setVisible(visible);
+            button.setManaged(visible);
+        }
+    }
+
     /**
-     * Fills the sidebar / topbar with the name of the currently logged-in donor.
+     * Fills the sidebar / topbar with the name of the currently logged-in user.
      */
     private void populateUserInfo() {
-        Donor donor = UserSession.getCurrentDonor();
-        if (donor != null) {
-            String name = donor.getName() != null ? donor.getName() : "User";
+        User user = UserSession.getCurrentUser();
+        if (user != null) {
+            String name = user.getName() != null ? user.getName() : "User";
             String initial = name.isBlank() ? "?" : String.valueOf(name.charAt(0)).toUpperCase();
-            String role = donor.getRole() != null ? capitalize(donor.getRole().toLowerCase()) : "Donor";
+            String role = user.getRole() != null ? formatRole(user.getRole()) : "User";
 
             sidebarUserName.setText(name);
             sidebarUserRole.setText(role);
@@ -99,6 +126,16 @@ public class ShellController {
             avatarLabel.setText("?");
             topbarAvatar.setText("?");
         }
+    }
+
+    private static String formatRole(String rawRole) {
+        String[] parts = rawRole.toLowerCase().split("_");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < parts.length; i++) {
+            if (i > 0) sb.append(" ");
+            sb.append(capitalize(parts[i]));
+        }
+        return sb.toString();
     }
 
     private void showScreen(Toggle toggle) {
