@@ -1,7 +1,8 @@
 package com.nonprofit.repository;
 
-import com.nonprofit.pattern.template.donation.Donation;
 import com.nonprofit.model.Donor;
+import com.nonprofit.model.OrganizationFund;
+import com.nonprofit.pattern.template.donation.Donation;
 import com.nonprofit.pattern.template.donation.MoneyDonation;
 import com.nonprofit.util.HibernateUtil;
 import org.hibernate.Session;
@@ -22,7 +23,11 @@ public class MoneyDonationRepository {
         Transaction tx = null;
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             tx = session.beginTransaction();
+            OrganizationFund fund = OrganizationFundRepository.getOrInitialize(session);
             session.persist(donation);
+            if (donation.getAmount() > 0) {
+                fund.deposit(donation.getAmount());
+            }
             tx.commit();
             return donation;
         } catch (RuntimeException e) {
@@ -42,11 +47,15 @@ public class MoneyDonationRepository {
         Transaction tx = null;
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             tx = session.beginTransaction();
+            OrganizationFund fund = OrganizationFundRepository.getOrInitialize(session);
             // Re-attach the existing donor to this session (no INSERT, just a SELECT)
             Donor managedDonor = session.merge(donor);
             donation.setDonor(managedDonor);
-            // Persist only the donation row
+            // Persist only the donation row and update the organization fund
             session.persist(donation);
+            if (donation.getAmount() > 0) {
+                fund.deposit(donation.getAmount());
+            }
             tx.commit();
             return donation;
         } catch (RuntimeException e) {
@@ -64,7 +73,14 @@ public class MoneyDonationRepository {
         Transaction tx = null;
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             tx = session.beginTransaction();
+            OrganizationFund fund = null;
+            if (donation instanceof MoneyDonation) {
+                fund = OrganizationFundRepository.getOrInitialize(session);
+            }
             session.persist(donation);
+            if (fund != null && donation instanceof MoneyDonation md && md.getAmount() > 0) {
+                fund.deposit(md.getAmount());
+            }
             tx.commit();
             return donation;
         } catch (RuntimeException e) {
