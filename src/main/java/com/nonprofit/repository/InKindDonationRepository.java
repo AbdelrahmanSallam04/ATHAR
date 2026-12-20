@@ -92,7 +92,10 @@ public class InKindDonationRepository {
 
         } catch (Exception e) {
             if (tx != null && tx.isActive()) {
-                tx.rollback();
+                try {
+                    tx.rollback();
+                } catch (Exception ignored) {
+                }
             }
             throw new RuntimeException("Could not complete donation persistence: " + e.getMessage(), e);
         }
