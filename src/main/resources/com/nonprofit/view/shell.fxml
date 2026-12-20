@@ -62,6 +62,11 @@
                     <Label fx:id="sidebarUserRole" text="" styleClass="sidebar-user-role"/>
                 </VBox>
             </HBox>
+
+            <Button fx:id="logoutButton" text="Log Out" onAction="#onLogout"
+                    styleClass="sidebar-item, sidebar-logout" maxWidth="Infinity">
+                <graphic><FontIcon iconLiteral="mdi2l-logout" iconSize="18"/></graphic>
+            </Button>
         </VBox>
     </left>
 
