@@ -16,6 +16,9 @@
             <Label text="Volunteers are notified when you create an event. Publish it to announce it to donors too."
                    styleClass="caption" wrapText="true"/>
         </VBox>
+        <Button fx:id="undoButton" text="Undo last action" styleClass="btn-ghost" onAction="#onUndo">
+            <graphic><FontIcon iconLiteral="mdi2u-undo" iconSize="18"/></graphic>
+        </Button>
         <Button text="Create event" styleClass="btn-accent" onAction="#onCreateEvent">
             <graphic><FontIcon iconLiteral="mdi2p-plus" iconSize="18"/></graphic>
         </Button>
