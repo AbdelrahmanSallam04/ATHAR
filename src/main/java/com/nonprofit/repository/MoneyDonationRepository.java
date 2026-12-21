@@ -13,6 +13,8 @@ import java.util.Optional;
 
 /**
  * Data Access Object for MoneyDonation entities.
+ * Every save also deposits the amount into the organization fund and, for a donation
+ * made towards a fundraiser, raises that fundraiser's amount raised, all in one transaction.
  */
 public class MoneyDonationRepository {
 
@@ -28,6 +30,7 @@ public class MoneyDonationRepository {
             if (donation.getAmount() > 0) {
                 fund.deposit(donation.getAmount());
             }
+            raiseFundraiserTotal(session, donation);
             tx.commit();
             return donation;
         } catch (RuntimeException e) {
@@ -59,6 +62,7 @@ public class MoneyDonationRepository {
             if (donation.getAmount() > 0) {
                 fund.deposit(donation.getAmount());
             }
+            raiseFundraiserTotal(session, donation);
             tx.commit();
             return donation;
         } catch (RuntimeException e) {
@@ -87,6 +91,9 @@ public class MoneyDonationRepository {
             if (fund != null && donation instanceof MoneyDonation md && md.getAmount() > 0) {
                 fund.deposit(md.getAmount());
             }
+            if (donation instanceof MoneyDonation md) {
+                raiseFundraiserTotal(session, md);
+            }
             tx.commit();
             return donation;
         } catch (RuntimeException e) {
@@ -97,6 +104,25 @@ public class MoneyDonationRepository {
                 }
             }
             throw e;
+        }
+    }
+
+    /**
+     * Adds the donation to its fundraiser's amount raised, inside the caller's transaction.
+     * Done as one SQL increment so two donations made at the same time cannot overwrite
+     * each other's total.
+     */
+    private static void raiseFundraiserTotal(Session session, MoneyDonation donation) {
+        if (donation.getFundraiser() == null || donation.getAmount() <= 0) {
+            return;
+        }
+        int updated = session.createNativeMutationQuery(
+                        "update fundraiser set amount_raised = amount_raised + :amount where event_id = :id")
+                .setParameter("amount", donation.getAmount())
+                .setParameter("id", donation.getFundraiser().getEventId())
+                .executeUpdate();
+        if (updated != 1) {
+            throw new IllegalStateException("The selected fundraiser no longer exists.");
         }
     }
 

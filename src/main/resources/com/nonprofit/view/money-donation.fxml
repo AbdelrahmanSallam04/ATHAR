@@ -35,6 +35,15 @@
 
             <Region styleClass="divider"/>
 
+            <!-- Optional: give towards a published fundraiser -->
+            <VBox spacing="6">
+                <Label text="Donate to" styleClass="card-title"/>
+                <ComboBox fx:id="fundraiserCombo" maxWidth="Infinity"/>
+                <Label fx:id="fundraiserInfo" styleClass="caption" wrapText="true"/>
+            </VBox>
+
+            <Region styleClass="divider"/>
+
             <Label text="Payment method" styleClass="card-title"/>
             <fx:define>
                 <ToggleGroup fx:id="paymentMethodGroup"/>
@@ -141,6 +150,11 @@
                 <Label text="Donor" styleClass="summary-key"/>
                 <Region HBox.hgrow="ALWAYS"/>
                 <Label fx:id="summaryDonor" text="—" styleClass="summary-value"/>
+            </HBox>
+            <HBox>
+                <Label text="Donate to" styleClass="summary-key"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="summaryTarget" text="General donation" styleClass="summary-value"/>
             </HBox>
             <HBox>
                 <Label text="Payment method" styleClass="summary-key"/>

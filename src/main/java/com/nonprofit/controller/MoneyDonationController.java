@@ -8,8 +8,10 @@ import com.nonprofit.pattern.factory.payment.OnlinePaymentCreator;
 import com.nonprofit.pattern.factory.payment.PaymentCreator;
 import com.nonprofit.pattern.factory.payment.PaymentException;
 import com.nonprofit.model.Donor;
+import com.nonprofit.model.Fundraiser;
 import com.nonprofit.model.Receipt;
 import com.nonprofit.service.DonationService;
+import com.nonprofit.service.EventService;
 import com.nonprofit.util.UserSession;
 import com.nonprofit.view.ReceiptDialog;
 import com.nonprofit.view.Toast;
@@ -20,6 +22,8 @@ import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.VBox;
+
+import java.util.List;
 
 /**
  * Controller for money-donation.fxml.
@@ -34,6 +38,9 @@ public class MoneyDonationController {
 
     @FXML private TextField amountField;
     @FXML private Label amountError;
+
+    @FXML private ComboBox<FundraiserOption> fundraiserCombo;
+    @FXML private Label fundraiserInfo;
 
     @FXML private ToggleGroup paymentMethodGroup;
     @FXML private ToggleButton cashOption;
@@ -62,11 +69,27 @@ public class MoneyDonationController {
     @FXML private Label paymentErrorBanner;
 
     @FXML private Label summaryDonor;
+    @FXML private Label summaryTarget;
     @FXML private Label summaryMethod;
     @FXML private Label summaryTotal;
     @FXML private Button donateButton;
 
     private final DonationService donationService = new DonationService();
+    private final EventService eventService = new EventService();
+
+    /** One choice in the "Donate to" list: a published fundraiser, or null for a general donation. */
+    private record FundraiserOption(Fundraiser fundraiser) {
+        static final FundraiserOption GENERAL = new FundraiserOption(null);
+
+        @Override
+        public String toString() {
+            if (fundraiser == null) {
+                return "General donation";
+            }
+            return String.format("%s  ·  EGP %,.0f of %,.0f raised", fundraiser.getName(),
+                    fundraiser.getAmountRaised(), fundraiser.getTargetAmount());
+        }
+    }
 
     /** The authenticated donor for this session. */
     private Donor sessionDonor;
@@ -90,6 +113,13 @@ public class MoneyDonationController {
         showWhen(fawryDetailsBox, fawryOption.isSelected());
         instaPayOption.selectedProperty().addListener((obs, was, is) -> showWhen(instaPayDetailsBox, is));
         fawryOption.selectedProperty().addListener((obs, was, is) -> showWhen(fawryDetailsBox, is));
+
+        // "Donate to": general donation by default, published fundraisers load in the background
+        fundraiserCombo.getItems().setAll(FundraiserOption.GENERAL);
+        fundraiserCombo.getSelectionModel().select(FundraiserOption.GENERAL);
+        fundraiserCombo.valueProperty().addListener((obs, was, is) -> updateTarget());
+        updateTarget();
+        loadFundraisers();
 
         // Messages take no space while empty
         for (Label label : new Label[]{amountError, methodError, paymentErrorBanner}) {
@@ -132,11 +162,13 @@ public class MoneyDonationController {
         String contact   = sessionDonor != null ? sessionDonor.getContactInfo() : "";
         double amount    = Double.parseDouble(amountField.getText().trim());
         PaymentCreator creator = createPaymentCreator();
+        FundraiserOption target = fundraiserCombo.getValue();
+        Fundraiser fundraiser = target != null ? target.fundraiser() : null;
 
         Task<Receipt> task = new Task<>() {
             @Override
             protected Receipt call() {
-                return donationService.makeMoneyDonation(donorName, contact, amount, creator);
+                return donationService.makeMoneyDonation(donorName, contact, amount, creator, fundraiser);
             }
         };
         task.setOnSucceeded(e -> {
@@ -146,12 +178,17 @@ public class MoneyDonationController {
             Toast.success(donateButton, "Donation saved. Thank you, " + donorName + "!");
             ReceiptDialog.show(donateButton, receipt, "Your donation has been received.", "Payment method");
             clearForm();
+            loadFundraisers(); // show the new amounts raised
         });
         task.setOnFailed(e -> {
             setBusy(false);
             Throwable error = task.getException();
             if (error instanceof PaymentException) {
                 paymentErrorBanner.setText("Payment failed: " + error.getMessage());
+            } else if (error instanceof IllegalStateException) {
+                // e.g. the fundraiser was closed meanwhile
+                paymentErrorBanner.setText(error.getMessage());
+                loadFundraisers();
             } else {
                 error.printStackTrace();
                 paymentErrorBanner.setText("The donation could not be saved. " + error.getMessage());
@@ -163,6 +200,52 @@ public class MoneyDonationController {
         Thread worker = new Thread(task, "donation-worker");
         worker.setDaemon(true);
         worker.start();
+    }
+
+    // ---------- Fundraisers ----------
+
+    /** Loads the published fundraisers (off the UI thread) and keeps the current choice if it is still open. */
+    private void loadFundraisers() {
+        Task<List<Fundraiser>> task = new Task<>() {
+            @Override
+            protected List<Fundraiser> call() {
+                return eventService.getOpenFundraisers();
+            }
+        };
+        task.setOnSucceeded(e -> {
+            FundraiserOption current = fundraiserCombo.getValue();
+            Long currentId = current != null && current.fundraiser() != null ? current.fundraiser().getEventId() : null;
+
+            fundraiserCombo.getItems().setAll(FundraiserOption.GENERAL);
+            FundraiserOption keep = FundraiserOption.GENERAL;
+            for (Fundraiser f : task.getValue()) {
+                FundraiserOption option = new FundraiserOption(f);
+                fundraiserCombo.getItems().add(option);
+                if (f.getEventId().equals(currentId)) {
+                    keep = option;
+                }
+            }
+            fundraiserCombo.getSelectionModel().select(keep);
+        });
+        task.setOnFailed(e -> {
+            // Donating still works as a general donation
+            task.getException().printStackTrace();
+            fundraiserInfo.setText("Fundraisers could not be loaded; your donation will go to the organization fund.");
+        });
+        Thread worker = new Thread(task, "fundraiser-loader");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private void updateTarget() {
+        FundraiserOption option = fundraiserCombo.getValue();
+        if (option == null || option.fundraiser() == null) {
+            summaryTarget.setText("General donation");
+            fundraiserInfo.setText("Goes to the organization fund and is used wherever it is needed most.");
+        } else {
+            summaryTarget.setText(option.fundraiser().getName());
+            fundraiserInfo.setText("Counts towards this fundraiser's target and goes into the organization fund.");
+        }
     }
 
     /** Picks the concrete creator for the selected payment method. */
@@ -244,5 +327,6 @@ public class MoneyDonationController {
         amountField.getStyleClass().remove("invalid");
         amountError.setText("");
         paymentMethodGroup.selectToggle(null);
+        fundraiserCombo.getSelectionModel().select(FundraiserOption.GENERAL);
     }
 }

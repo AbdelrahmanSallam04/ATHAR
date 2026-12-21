@@ -1,16 +1,23 @@
 package com.nonprofit.model;
 
-import java.util.Date;
+import jakarta.persistence.*;
 
 /**
  * Outreach program event (UML: OutreachProgram extends Event): field work in a target area.
+ * Product of the Factory Method: created by OutreachProgramCreator.
  */
+@Entity
+@Table(name = "outreach_program")
 public class OutreachProgram extends Event {
 
+    @Column(name = "target_area", nullable = false)
     private String targetArea;
 
-    public OutreachProgram(String name, Date date, String location, int capacity, String targetArea) {
-        super(name, date, location, capacity);
+    /** For Hibernate only. */
+    protected OutreachProgram() {
+    }
+
+    public OutreachProgram(String targetArea) {
         this.targetArea = targetArea;
     }
 
