@@ -2,7 +2,6 @@ package com.nonprofit.pattern.template.donation;
 
 import com.nonprofit.model.Fundraiser;
 import com.nonprofit.model.Receipt;
-import com.nonprofit.model.enums.EventStatus;
 import com.nonprofit.pattern.factory.payment.Payment;
 import com.nonprofit.pattern.factory.payment.PaymentCreator;
 import jakarta.persistence.*;
@@ -62,7 +61,7 @@ public class MoneyDonation extends Donation {
         if (amount <= 0) {
             return reject("Amount must be greater than 0.");
         }
-        if (fundraiser != null && fundraiser.getStatus() != EventStatus.PUBLISHED) {
+        if (fundraiser != null && !fundraiser.isAcceptingDonations()) {
             return reject("This fundraiser is not accepting donations.");
         }
         return true;

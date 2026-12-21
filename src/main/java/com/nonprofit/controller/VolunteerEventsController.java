@@ -99,8 +99,10 @@ public class VolunteerEventsController {
         Label name = new Label(event.getName());
         name.getStyleClass().add("event-name");
         HBox titleRow = new HBox(10, name, badge(event.getTypeLabel(), "badge-info"));
-        if (event.getStatus() == EventStatus.PUBLISHED) {
+        if (event.getStatus() == EventStatus.OPEN) {
             titleRow.getChildren().add(badge("Registration open", "badge-success"));
+        } else if (event.getStatus() == EventStatus.FULL) {
+            titleRow.getChildren().add(badge("Full", "badge-gold"));
         }
         titleRow.setAlignment(Pos.CENTER_LEFT);
 

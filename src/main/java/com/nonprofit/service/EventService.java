@@ -6,6 +6,7 @@ import com.nonprofit.model.EventManager;
 import com.nonprofit.model.Fundraiser;
 import com.nonprofit.model.Task;
 import com.nonprofit.model.Ticket;
+import com.nonprofit.model.User;
 import com.nonprofit.model.Volunteer;
 import com.nonprofit.model.VolunteerApplication;
 import com.nonprofit.model.enums.EventStatus;
@@ -15,16 +16,19 @@ import com.nonprofit.pattern.command.IManagerCommand;
 import com.nonprofit.pattern.command.IssueCertificateCommand;
 import com.nonprofit.pattern.command.RejectApplicationCommand;
 import com.nonprofit.pattern.factory.event.EventCreator;
+import com.nonprofit.pattern.factory.payment.PaymentCreator;
 import com.nonprofit.pattern.observer.AnnouncementPostObserver;
-import com.nonprofit.pattern.observer.IEventObserver;
 import com.nonprofit.repository.EventRepository;
 import com.nonprofit.repository.VolunteeringRepository;
-import com.nonprofit.service.CommunicationService.Audience;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * Event use cases: create, publish and cancel events (event manager), apply to volunteer
@@ -33,7 +37,11 @@ import java.util.List;
  *
  * Events, their status, volunteer applications, tasks, certificates and tickets are saved in
  * the database ({@link EventRepository}, {@link VolunteeringRepository}). The status is a
- * simple enum until the State pattern takes it over.
+ * saved form of the event's current state.
+ *
+ * State: lifecycle and registration requests (publish, start, complete, cancel, register,
+ * cancel a registration, mark attendance) are passed to the event, whose current state does
+ * the work or refuses; this class then saves what changed.
  *
  * Factory Method: this class never names a concrete event type. The screen passes an
  * EventCreator (Fundraiser / Workshop / OutreachProgram creator), which builds the event.
@@ -65,11 +73,11 @@ public class EventService {
         return events;
     }
 
-    /** Published fundraisers, soonest first: the ones donors can give money towards. */
+    /** Fundraisers accepting donations (open, full or ongoing), soonest first. */
     public List<Fundraiser> getOpenFundraisers() {
         List<Fundraiser> open = new ArrayList<>();
         for (Event event : getEvents()) {
-            if (event instanceof Fundraiser fundraiser && event.getStatus() == EventStatus.PUBLISHED) {
+            if (event instanceof Fundraiser fundraiser && fundraiser.isAcceptingDonations()) {
                 open.add(fundraiser);
             }
         }
@@ -90,8 +98,7 @@ public class EventService {
         if (creator == null) {
             throw new IllegalArgumentException("Choose the event type.");
         }
-        Event event = creator.planEvent(name, date, location, capacity);
-        event.setStatus(EventStatus.DRAFT);
+        Event event = creator.planEvent(name, date, location, capacity); // starts in DraftState
         attachAnnouncer(event);
         return eventRepository.save(event);
     }
@@ -105,14 +112,28 @@ public class EventService {
                 + " coming up, and we need volunteers! Apply from the Volunteer page.");
     }
 
-    /** Publishes a draft: from now on its announcements reach volunteers and donors. */
+    /** Publishes a draft (DraftState -> OpenState): its announcements now reach volunteers and donors. */
     public void publish(Event event) {
-        if (event.getStatus() != EventStatus.DRAFT) {
-            throw new IllegalStateException("Only draft events can be published.");
-        }
-        changeStatus(event, EventStatus.PUBLISHED);
-        attachAnnouncer(event);
-        event.notifyPostObservers("Registration is now open!");
+        applyAndSave(event, () -> {
+            event.publish();
+            return null;
+        });
+    }
+
+    /** The event begins (Open / Full -> Ongoing): registration closes and attendees are welcomed. */
+    public void start(Event event) {
+        applyAndSave(event, () -> {
+            event.start();
+            return null;
+        });
+    }
+
+    /** The event is over (Ongoing -> Completed): attendees and volunteers are thanked. */
+    public void complete(Event event) {
+        applyAndSave(event, () -> {
+            event.complete();
+            return null;
+        });
     }
 
     /**
@@ -121,22 +142,105 @@ public class EventService {
      */
     public void cancel(Event event, String reason) {
         String why = required(reason, "Give a reason for the cancellation.");
-        if (event.getStatus() == EventStatus.CANCELLED) {
-            throw new IllegalStateException("This event is already cancelled.");
+        applyAndSave(event, () -> {
+            event.cancel(why);
+            return null;
+        });
+    }
+
+    // =====================================================================
+    //  Registration (tickets): donors for fundraisers, beneficiaries for workshops
+    // =====================================================================
+
+    /**
+     * Registers the user for the event. Returns their ticket, or null if the event was full
+     * and they joined the waiting list.
+     *
+     * @param paymentCreator how to pay for a paid (fundraiser) ticket; null for free tickets
+     */
+    public Ticket register(Event event, User user, PaymentCreator paymentCreator) {
+        return applyAndSave(event, () -> event.registerUser(user, paymentCreator));
+    }
+
+    /** Cancels the ticket's registration; a full event offers the place to the waiting list. */
+    public void cancelRegistration(Event event, Ticket ticket) {
+        applyAndSave(event, () -> {
+            event.cancelRegistration(ticket);
+            return null;
+        });
+    }
+
+    /** Records that the ticket holder came (only while the event is ongoing). */
+    public void markAttendance(Event event, Ticket ticket) {
+        applyAndSave(event, () -> {
+            event.markAttendance(ticket);
+            return null;
+        });
+    }
+
+    /** Leaves the waiting list of the event (no state change: the user simply stops waiting). */
+    public void leaveWaitingList(Event event, User user) {
+        if (!event.isWaiting(user)) {
+            throw new IllegalStateException("You are not on the waiting list for this event.");
         }
-        changeStatus(event, EventStatus.CANCELLED);
-        event.notifyAll("This event has been cancelled. " + why);
+        applyAndSave(event, () -> {
+            event.removeFromWaitingList(user);
+            return null;
+        });
+    }
+
+    /**
+     * True if this kind of user can hold a ticket for this event type. Asks the event's own
+     * factory method (createTicket), so the rule lives with the event type, not the screen.
+     */
+    public boolean canRegister(Event event, User user) {
+        try {
+            event.createTicket(user);
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    /** What the user would pay for a ticket to this event (0 for free tickets). */
+    public double getTicketPrice(Event event, User user) {
+        return event.createTicket(user).getPrice();
+    }
+
+    /**
+     * Runs a State pattern action on the event, then saves what it changed in one transaction:
+     * the status, new / removed / attended tickets and the waiting list.
+     * If saving fails the error reaches the screen, which reloads the events from the database.
+     */
+    private <T> T applyAndSave(Event event, Supplier<T> action) {
+        List<Ticket> before = new ArrayList<>(event.getTickets());
+        Set<Ticket> attendedBefore = Collections.newSetFromMap(new IdentityHashMap<>());
+        before.stream().filter(Ticket::isAttended).forEach(attendedBefore::add);
+
+        T result = action.get();
+
+        List<Ticket> after = event.getTickets();
+        List<Ticket> issued = after.stream().filter(t -> !containsSame(before, t)).toList();
+        List<Ticket> cancelled = before.stream().filter(t -> !containsSame(after, t)).toList();
+        List<Ticket> attended = after.stream()
+                .filter(t -> t.isAttended() && !attendedBefore.contains(t) && t.getTicketId() != null).toList();
+        eventRepository.saveStateChanges(event, issued, cancelled, attended);
+        return result;
+    }
+
+    private static boolean containsSame(List<Ticket> tickets, Ticket ticket) {
+        return tickets.stream().anyMatch(t -> t == ticket);
     }
 
     // =====================================================================
     //  Volunteer: apply
     // =====================================================================
 
-    /** Events a volunteer can still apply to: not cancelled and not in the past. */
+    /** Events a volunteer can still apply to: not started, cancelled or in the past. */
     public List<Event> getOpenEvents() {
         Date now = new Date();
         return getEvents().stream()
-                .filter(e -> e.getStatus() != EventStatus.CANCELLED && e.getDate().after(now))
+                .filter(e -> acceptsVolunteers(e) && e.getDate().after(now))
                 .toList();
     }
 
@@ -157,6 +261,9 @@ public class EventService {
         }
         if (event.getStatus() == EventStatus.CANCELLED) {
             throw new IllegalStateException("This event was cancelled.");
+        }
+        if (!acceptsVolunteers(event)) {
+            throw new IllegalStateException("This event has already started.");
         }
         if (event.getDate().before(new Date())) {
             throw new IllegalStateException("This event has already taken place.");
@@ -216,6 +323,9 @@ public class EventService {
         Task task = new Task(description, required);
         if (event.getStatus() == EventStatus.CANCELLED) {
             throw new IllegalStateException("This event was cancelled.");
+        }
+        if (event.getStatus() == EventStatus.COMPLETED) {
+            throw new IllegalStateException("This event is over.");
         }
         boolean duplicate = event.getTasks().stream()
                 .anyMatch(t -> t.getDescription().equalsIgnoreCase(task.getDescription()));
@@ -372,32 +482,22 @@ public class EventService {
         }
     }
 
-    /** Saves the new status; if saving fails the event keeps its old status and nobody is notified. */
-    private void changeStatus(Event event, EventStatus newStatus) {
-        EventStatus oldStatus = event.getStatus();
-        event.setStatus(newStatus);
-        try {
-            eventRepository.updateStatus(event);
-        } catch (RuntimeException e) {
-            event.setStatus(oldStatus);
-            throw e;
-        }
+    /** Volunteers can apply until the event starts (Draft, Open or Full). */
+    private static boolean acceptsVolunteers(Event event) {
+        EventStatus status = event.getStatus();
+        return status == EventStatus.DRAFT || status.isPublished();
     }
 
     /**
-     * Observer: drafts are announced to volunteers only; published events (and the
-     * cancellation of a published event) to volunteers and donors.
+     * Observer: one announcer per event. Its audience follows the event's state
+     * (draft: volunteers; published: volunteers and donors).
      */
     private static void attachAnnouncer(Event event) {
-        Audience audience = event.getStatus() == EventStatus.DRAFT
-                ? Audience.VOLUNTEERS : Audience.VOLUNTEERS_AND_DONORS;
-        // Swap any earlier announcer for one with the right audience
-        for (IEventObserver observer : List.copyOf(event.getPostObservers())) {
-            if (observer instanceof AnnouncementPostObserver) {
-                event.removeObserver(observer);
-            }
+        boolean hasAnnouncer = event.getPostObservers().stream()
+                .anyMatch(o -> o instanceof AnnouncementPostObserver);
+        if (!hasAnnouncer) {
+            event.addPostObserver(new AnnouncementPostObserver());
         }
-        event.addPostObserver(new AnnouncementPostObserver(audience));
     }
 
     private static String required(String value, String message) {

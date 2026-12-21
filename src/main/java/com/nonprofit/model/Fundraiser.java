@@ -1,5 +1,6 @@
 package com.nonprofit.model;
 
+import com.nonprofit.model.enums.EventStatus;
 import com.nonprofit.pattern.template.donation.MoneyDonation;
 import jakarta.persistence.*;
 import org.hibernate.Hibernate;
@@ -47,6 +48,12 @@ public class Fundraiser extends Event {
             throw new IllegalArgumentException("Only donors can register for a fundraiser.");
         }
         return new DonorTicket(this, donor, ticketPrice);
+    }
+
+    /** Donations are taken from publishing until the fundraiser ends (Open, Full or Ongoing). */
+    public boolean isAcceptingDonations() {
+        EventStatus status = getStatus();
+        return status == EventStatus.OPEN || status == EventStatus.FULL || status == EventStatus.ONGOING;
     }
 
     /**

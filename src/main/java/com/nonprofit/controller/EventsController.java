@@ -3,6 +3,8 @@ package com.nonprofit.controller;
 import com.nonprofit.model.Certificate;
 import com.nonprofit.model.Event;
 import com.nonprofit.model.EventManager;
+import com.nonprofit.model.Ticket;
+import com.nonprofit.model.User;
 import com.nonprofit.model.Volunteer;
 import com.nonprofit.model.VolunteerApplication;
 import com.nonprofit.model.enums.EventStatus;
@@ -47,7 +49,9 @@ public class EventsController {
 
     private static final String SHOW_ALL = "All events";
     private static final String SHOW_DRAFTS = "Drafts";
-    private static final String SHOW_PUBLISHED = "Published";
+    private static final String SHOW_OPEN = "Open / full";
+    private static final String SHOW_ONGOING = "Ongoing";
+    private static final String SHOW_COMPLETED = "Completed";
     private static final String SHOW_CANCELLED = "Cancelled";
 
     private static final String TYPE_FUNDRAISER = "Fundraiser";
@@ -73,7 +77,8 @@ public class EventsController {
 
     @FXML
     private void initialize() {
-        statusFilter.setItems(FXCollections.observableArrayList(SHOW_ALL, SHOW_DRAFTS, SHOW_PUBLISHED, SHOW_CANCELLED));
+        statusFilter.setItems(FXCollections.observableArrayList(
+                SHOW_ALL, SHOW_DRAFTS, SHOW_OPEN, SHOW_ONGOING, SHOW_COMPLETED, SHOW_CANCELLED));
         statusFilter.getSelectionModel().select(SHOW_ALL);
         statusFilter.valueProperty().addListener((obs, was, is) -> renderEvents());
         showEvents();
@@ -126,7 +131,7 @@ public class EventsController {
         List<Event> events = loadedEvents;
         totalLabel.setText(String.valueOf(events.size()));
         draftLabel.setText(String.valueOf(events.stream().filter(e -> e.getStatus() == EventStatus.DRAFT).count()));
-        publishedLabel.setText(String.valueOf(events.stream().filter(e -> e.getStatus() == EventStatus.PUBLISHED).count()));
+        publishedLabel.setText(String.valueOf(events.stream().filter(e -> e.getStatus().isPublished()).count()));
 
         String filter = statusFilter.getValue();
         eventList.getChildren().clear();
@@ -134,7 +139,9 @@ public class EventsController {
             EventStatus status = event.getStatus();
             boolean show = SHOW_ALL.equals(filter)
                     || (SHOW_DRAFTS.equals(filter) && status == EventStatus.DRAFT)
-                    || (SHOW_PUBLISHED.equals(filter) && status == EventStatus.PUBLISHED)
+                    || (SHOW_OPEN.equals(filter) && status.isPublished())
+                    || (SHOW_ONGOING.equals(filter) && status == EventStatus.ONGOING)
+                    || (SHOW_COMPLETED.equals(filter) && status == EventStatus.COMPLETED)
                     || (SHOW_CANCELLED.equals(filter) && status == EventStatus.CANCELLED);
             if (show) {
                 eventList.getChildren().add(eventRow(event, status));
@@ -166,7 +173,9 @@ public class EventsController {
         Label when = meta("mdi2c-clock-outline",
                 new SimpleDateFormat("EEE, MMM d, yyyy · HH:mm", Locale.ENGLISH).format(event.getDate()));
         Label where = meta("mdi2m-map-marker-outline", event.getLocation());
-        Label capacity = meta("mdi2a-account-group-outline", event.getCapacity() + " places");
+        Label capacity = meta("mdi2a-account-group-outline", event.getAttendeeCount() + " / "
+                + event.getCapacity() + " registered"
+                + (event.getWaitingList().isEmpty() ? "" : " · " + event.getWaitingList().size() + " waiting"));
         Label volunteers = meta("mdi2h-hand-heart-outline",
                 event.getAcceptedVolunteers().size() + " volunteers accepted");
         HBox metaRow = new HBox(18, when, where, capacity, volunteers);
@@ -188,16 +197,51 @@ public class EventsController {
         Button tasks = new Button("Tasks (" + eventService.getTasks(event).size() + ")");
         tasks.setGraphic(new FontIcon("mdi2c-checkbox-marked-circle-outline"));
         tasks.getStyleClass().add("btn-secondary");
-        tasks.setOnAction(e -> showTasks(event, status == EventStatus.CANCELLED));
+        tasks.setOnAction(e -> showTasks(event,
+                status == EventStatus.CANCELLED || status == EventStatus.COMPLETED));
         actions.getChildren().addAll(tasks, review);
-        if (status == EventStatus.DRAFT) {
-            Button publish = new Button("Publish");
-            publish.setGraphic(new FontIcon("mdi2b-bullhorn-outline"));
-            publish.getStyleClass().add("btn-primary");
-            publish.setOnAction(e -> confirmPublish(event, publish));
-            actions.getChildren().add(publish);
+        if (status != EventStatus.DRAFT) {
+            Button attendees = new Button("Attendees (" + event.getAttendeeCount() + ")");
+            attendees.setGraphic(new FontIcon("mdi2t-ticket-account"));
+            attendees.getStyleClass().add("btn-secondary");
+            attendees.setOnAction(e -> showAttendees(event));
+            actions.getChildren().add(attendees);
         }
-        if (status != EventStatus.CANCELLED) {
+        // State pattern: each state offers only the actions it allows
+        switch (status) {
+            case DRAFT -> {
+                Button publish = new Button("Publish");
+                publish.setGraphic(new FontIcon("mdi2b-bullhorn-outline"));
+                publish.getStyleClass().add("btn-primary");
+                publish.setOnAction(e -> confirmPublish(event, publish));
+                actions.getChildren().add(publish);
+            }
+            case OPEN, FULL -> {
+                Button start = new Button("Start");
+                start.setGraphic(new FontIcon("mdi2p-play-circle-outline"));
+                start.getStyleClass().add("btn-primary");
+                start.setOnAction(e -> confirmLifecycle(event, start, "Start event",
+                        "Start “" + event.getName() + "”?",
+                        "Registration closes and attendees and volunteers are welcomed."
+                                + (event.getWaitingList().isEmpty() ? "" : " People on the waiting list are told no place became free."),
+                        "Start", () -> eventService.start(event), "“" + event.getName() + "” has started."));
+                actions.getChildren().add(start);
+            }
+            case ONGOING -> {
+                Button complete = new Button("Complete");
+                complete.setGraphic(new FontIcon("mdi2c-check-circle-outline"));
+                complete.getStyleClass().add("btn-primary");
+                complete.setOnAction(e -> confirmLifecycle(event, complete, "Complete event",
+                        "Mark “" + event.getName() + "” as completed?",
+                        "Attendees and volunteers are thanked. The event can't be changed afterwards.",
+                        "Complete", () -> eventService.complete(event), "“" + event.getName() + "” is completed."));
+                actions.getChildren().add(complete);
+            }
+            default -> {
+                // Completed and cancelled events have no further actions
+            }
+        }
+        if (status == EventStatus.DRAFT || status.isPublished()) {
             Button cancel = new Button("Cancel event");
             cancel.getStyleClass().add("btn-ghost");
             cancel.setOnAction(e -> confirmCancel(event, status, cancel));
@@ -222,7 +266,10 @@ public class EventsController {
     private static Label statusBadge(EventStatus status) {
         return switch (status) {
             case DRAFT -> badge("Draft", "badge-warning");
-            case PUBLISHED -> badge("Published", "badge-success");
+            case OPEN -> badge("Open", "badge-success");
+            case FULL -> badge("Full", "badge-gold");
+            case ONGOING -> badge("Ongoing", "badge-info");
+            case COMPLETED -> badge("Completed", "badge-neutral");
             case CANCELLED -> badge("Cancelled", "badge-danger");
         };
     }
@@ -547,13 +594,118 @@ public class EventsController {
         }, "The event could not be published. Please try again.");
     }
 
+    /** Confirms a lifecycle step (start / complete), then runs it in the background. */
+    private void confirmLifecycle(Event event, Button source, String title, String header, String content,
+                                  String action, Runnable work, String success) {
+        Alert confirm = styledAlert(Alert.AlertType.CONFIRMATION, title);
+        confirm.setHeaderText(header);
+        confirm.setContentText(content);
+        ButtonType ok = new ButtonType(action, ButtonBar.ButtonData.OK_DONE);
+        confirm.getButtonTypes().setAll(ButtonType.CANCEL, ok);
+        if (confirm.showAndWait().orElse(ButtonType.CANCEL) != ok) {
+            return;
+        }
+        source.setDisable(true);
+        runInBackground(() -> {
+            work.run();
+            return null;
+        }, ignored -> {
+            showEvents();
+            Toast.success(eventList, success);
+        }, "The event could not be updated. Please try again.");
+    }
+
+    // ---------- Attendees (tickets) ----------
+
+    /** Ticket holders and the waiting list; attendance can be marked while the event is ongoing. */
+    private void showAttendees(Event event) {
+        VBox list = new VBox(10);
+        ScrollPane scroll = new ScrollPane(list);
+        scroll.setFitToWidth(true);
+        scroll.setPrefHeight(320);
+        scroll.setStyle("-fx-background-color: transparent;");
+        Label summary = new Label();
+        summary.getStyleClass().add("caption");
+        Label error = new Label();
+        error.getStyleClass().add("error-text");
+        error.setWrapText(true);
+
+        Runnable[] fill = new Runnable[1];
+        fill[0] = () -> {
+            list.getChildren().clear();
+            List<Ticket> tickets = event.getTickets();
+            long attended = tickets.stream().filter(Ticket::isAttended).count();
+            summary.setText(event.getAttendeeCount() + " of " + event.getCapacity() + " places taken · "
+                    + attended + " attended · " + event.getWaitingList().size() + " waiting");
+            if (tickets.isEmpty()) {
+                Label none = new Label("Nobody has a ticket yet.");
+                none.getStyleClass().add("caption");
+                list.getChildren().add(none);
+            }
+            for (Ticket ticket : tickets) {
+                Label name = new Label(ticket.getHolder().getName());
+                name.getStyleClass().add("event-name");
+                Label type = meta("mdi2t-ticket-outline", ticket.getTypeLabel()
+                        + (ticket.getPrice() > 0 ? String.format(" · EGP %,.2f", ticket.getPrice()) : " · Free"));
+                VBox info = new VBox(6, name, type);
+                HBox.setHgrow(info, Priority.ALWAYS);
+                HBox row = new HBox(12, info);
+                row.setAlignment(Pos.CENTER_LEFT);
+                if (ticket.isAttended()) {
+                    row.getChildren().add(badge("Attended", "badge-success"));
+                } else if (event.getStatus() == EventStatus.ONGOING) {
+                    Button mark = new Button("Mark attended");
+                    mark.getStyleClass().add("btn-accent");
+                    mark.setOnAction(e -> {
+                        try {
+                            eventService.markAttendance(event, ticket);
+                            error.setText("");
+                        } catch (IllegalArgumentException | IllegalStateException ex) {
+                            error.setText(ex.getMessage());
+                        } catch (RuntimeException ex) {
+                            ex.printStackTrace();
+                            error.setText("Attendance could not be saved. Check your connection and try again.");
+                        }
+                        fill[0].run();
+                    });
+                    row.getChildren().add(mark);
+                }
+                row.getStyleClass().add("event-row");
+                list.getChildren().add(row);
+            }
+            if (!event.getWaitingList().isEmpty()) {
+                Label waitingTitle = new Label("Waiting list");
+                waitingTitle.getStyleClass().add("field-label");
+                list.getChildren().add(waitingTitle);
+                int position = 1;
+                for (User user : event.getWaitingList()) {
+                    list.getChildren().add(meta("mdi2a-account-clock-outline", position++ + ". " + user.getName()));
+                }
+            }
+        };
+        fill[0].run();
+
+        VBox content = new VBox(12, summary, error, scroll);
+        content.setPrefWidth(560);
+        content.setStyle("-fx-padding: 8 8 0 8;");
+        Dialog<Void> dialog = new Dialog<>();
+        dialog.initOwner(eventList.getScene().getWindow());
+        dialog.getDialogPane().getStylesheets().addAll(eventList.getScene().getStylesheets());
+        dialog.setTitle("Attendees");
+        dialog.setHeaderText("Attendees of “" + event.getName() + "”");
+        dialog.getDialogPane().setContent(content);
+        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        dialog.showAndWait();
+        showEvents();
+    }
+
     private void confirmCancel(Event event, EventStatus status, Button source) {
         TextField reason = new TextField();
         reason.setPromptText("e.g. Bad weather forecast");
         Label error = new Label();
         error.getStyleClass().add("error-text");
         error.setWrapText(true);
-        Label hint = new Label((status == EventStatus.PUBLISHED
+        Label hint = new Label((status.isPublished()
                 ? "Volunteers and donors will be told that this event is cancelled, with your reason."
                 : "Volunteers were told about this event, so they will be told it is cancelled, with your reason.")
                 + " Approved volunteers also get a personal message.");

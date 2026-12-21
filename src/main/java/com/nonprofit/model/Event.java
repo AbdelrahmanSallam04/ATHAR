@@ -1,11 +1,18 @@
 package com.nonprofit.model;
 
 import com.nonprofit.model.enums.EventStatus;
+import com.nonprofit.model.enums.EventStatusConverter;
+import com.nonprofit.pattern.factory.payment.PaymentCreator;
 import com.nonprofit.pattern.observer.IEventObserver;
 import com.nonprofit.pattern.observer.IEventSubject;
+import com.nonprofit.pattern.state.CancelledState;
+import com.nonprofit.pattern.state.CompletedState;
+import com.nonprofit.pattern.state.DraftState;
+import com.nonprofit.pattern.state.FullState;
+import com.nonprofit.pattern.state.IEventState;
+import com.nonprofit.pattern.state.OngoingState;
+import com.nonprofit.pattern.state.OpenState;
 import jakarta.persistence.*;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -13,8 +20,14 @@ import java.util.Date;
 import java.util.List;
 
 /**
- * Concrete subject of the Observer pattern (UML: Event implements IEventSubject) and
- * product of the Factory Method.
+ * Context of the State pattern, concrete subject of the Observer pattern
+ * (UML: Event implements IEventSubject) and product of the Factory Method.
+ *
+ * State: the event creates its six states once and passes every lifecycle request
+ * (publish, registerUser, cancelRegistration, start, markAttendance, complete, cancel) to
+ * the current state, which does the work or refuses, and moves the event on with
+ * {@link #setState}. The current state is saved as the "status" column and restored from it
+ * when the event is loaded.
  *
  * Concrete events are created by an EventCreator (Fundraiser / Workshop / OutreachProgram
  * creators), which then fills in the shared details through {@link #setDetails}.
@@ -29,7 +42,6 @@ import java.util.List;
  * it are saved in their own tables and loaded with the event. These collections are read-only
  * here: each item is saved on its own (EventService / VolunteeringRepository), so saving an
  * event never overwrites applications that other users sent in the meantime.
- * Still to come from the diagram: the State pattern fields and methods.
  *
  * Observers (not saved; rebuilt when events are loaded):
  *  - attendees: users holding a ticket for this event
@@ -62,13 +74,27 @@ public abstract class Event implements IEventSubject {
     protected int capacity;
 
     /**
-     * Simple status until the State pattern is added. Stored as plain text (not a MySQL
-     * ENUM column) so new statuses can be added later without changing the table.
+     * The current state's status: the saved form of {@link #getCurrentState()}.
+     * Stored as plain text (not a MySQL ENUM column) so states can be added without
+     * changing the table. Changed only through {@link #setState}.
      */
-    @Enumerated(EnumType.STRING)
-    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Convert(converter = EventStatusConverter.class)
     @Column(name = "status", nullable = false, length = 20)
-    protected EventStatus status = EventStatus.DRAFT;
+    private EventStatus status = EventStatus.DRAFT;
+
+    // ---------- State pattern: all states are created once, with the event ----------
+    @Transient
+    private final IEventState draftState = new DraftState(this);
+    @Transient
+    private final IEventState openState = new OpenState(this);
+    @Transient
+    private final IEventState fullState = new FullState(this);
+    @Transient
+    private final IEventState ongoingState = new OngoingState(this);
+    @Transient
+    private final IEventState completedState = new CompletedState(this);
+    @Transient
+    private final IEventState cancelledState = new CancelledState(this);
 
     /** Every ticket issued for this event (UML: Event *-- Ticket). Saved one by one. */
     @OneToMany(mappedBy = "event")
@@ -116,6 +142,81 @@ public abstract class Event implements IEventSubject {
         this.date = date;
         this.location = location;
         this.capacity = capacity;
+    }
+
+    // ---------- State pattern: requests are passed to the current state ----------
+
+    public void publish() {
+        getCurrentState().publish();
+    }
+
+    /** Returns the issued ticket, or null if the user joined the waiting list. */
+    public Ticket registerUser(User user, PaymentCreator paymentCreator) {
+        return getCurrentState().registerUser(user, paymentCreator);
+    }
+
+    public void cancelRegistration(Ticket ticket) {
+        getCurrentState().cancelRegistration(ticket);
+    }
+
+    public void start() {
+        getCurrentState().start();
+    }
+
+    public void markAttendance(Ticket ticket) {
+        getCurrentState().markAttendance(ticket);
+    }
+
+    public void complete() {
+        getCurrentState().complete();
+    }
+
+    public void cancel(String reason) {
+        getCurrentState().cancel(reason);
+    }
+
+    /** Called by the states to move the event on; the status column follows the state. */
+    public void setState(IEventState state) {
+        if (state == null) {
+            throw new IllegalArgumentException("State is required.");
+        }
+        this.status = state.getStatus();
+    }
+
+    /** The state matching the saved status (so a loaded event resumes in the right state). */
+    public IEventState getCurrentState() {
+        return switch (status == null ? EventStatus.DRAFT : status) {
+            case DRAFT -> draftState;
+            case OPEN -> openState;
+            case FULL -> fullState;
+            case ONGOING -> ongoingState;
+            case COMPLETED -> completedState;
+            case CANCELLED -> cancelledState;
+        };
+    }
+
+    public IEventState getDraftState() {
+        return draftState;
+    }
+
+    public IEventState getOpenState() {
+        return openState;
+    }
+
+    public IEventState getFullState() {
+        return fullState;
+    }
+
+    public IEventState getOngoingState() {
+        return ongoingState;
+    }
+
+    public IEventState getCompletedState() {
+        return completedState;
+    }
+
+    public IEventState getCancelledState() {
+        return cancelledState;
     }
 
     // ---------- Tickets ----------
@@ -177,6 +278,16 @@ public abstract class Event implements IEventSubject {
         return waitingList.isEmpty() ? null : waitingList.remove(0);
     }
 
+    public void removeFromWaitingList(User user) {
+        if (user != null && user.getId() != null) {
+            waitingList.removeIf(u -> user.getId().equals(u.getId()));
+        }
+    }
+
+    public void clearWaitingList() {
+        waitingList.clear();
+    }
+
     public boolean isWaiting(User user) {
         return user != null && user.getId() != null
                 && waitingList.stream().anyMatch(u -> user.getId().equals(u.getId()));
@@ -198,6 +309,11 @@ public abstract class Event implements IEventSubject {
     @Override
     public void addPostObserver(IEventObserver observer) {
         addOnce(postObservers, observer);
+    }
+
+    /** Takes the observer out of the attendees only (e.g. when their registration is cancelled). */
+    public void removeAttendee(IEventObserver observer) {
+        attendees.remove(observer);
     }
 
     @Override
@@ -310,10 +426,6 @@ public abstract class Event implements IEventSubject {
 
     public EventStatus getStatus() {
         return status;
-    }
-
-    public void setStatus(EventStatus status) {
-        this.status = status;
     }
 
     public String getName() {
