@@ -120,9 +120,10 @@ public class BeneficiaryManagementController {
     @FXML private Button generateSingleReportBtn;
     @FXML private TextArea singleReportOutputArea;
 
-    @FXML private CheckBox allNeedsCheck;
-    @FXML private CheckBox allReceivedCheck;
-    @FXML private CheckBox allSummaryCheck;
+    @FXML private CheckBox allOverallCoverageCheck;
+    @FXML private CheckBox allFinancialCheck;
+    @FXML private CheckBox allFoodCheck;
+    @FXML private CheckBox allClothingCheck;
     @FXML private Button generateAllReportBtn;
     @FXML private TextArea allReportOutputArea;
 
@@ -714,9 +715,10 @@ public class BeneficiaryManagementController {
         }
         String report = service.generateAllBeneficiariesReport(
                 allBeneficiariesMaster,
-                allNeedsCheck.isSelected(),
-                allReceivedCheck.isSelected(),
-                allSummaryCheck.isSelected()
+                allOverallCoverageCheck.isSelected(),
+                allFinancialCheck.isSelected(),
+                allFoodCheck.isSelected(),
+                allClothingCheck.isSelected()
         );
         allReportOutputArea.setText(report);
         Toast.success(generateAllReportBtn, "Generated report for all " + allBeneficiariesMaster.size() + " beneficiaries.");

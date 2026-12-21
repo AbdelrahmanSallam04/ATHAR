@@ -6,6 +6,7 @@ import com.nonprofit.pattern.command.CommandInvoker;
 import com.nonprofit.pattern.command.FulfillNeedCommand;
 import com.nonprofit.pattern.command.RejectNeedCommand;
 import com.nonprofit.model.enums.NeedStatus;
+import com.nonprofit.pattern.decorator.IAllBeneficiariesReport;
 import com.nonprofit.pattern.decorator.IBeneficiaryReport;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -76,12 +77,20 @@ public class BeneficiaryManager extends User {
         getInvoker().executeCommand(FulfillNeedCommand.forClothing(need, items));
     }
 
-    /** Generates a report using the provided {@link IBeneficiaryReport} decorator chain. */
+    /** Generates an individual report using the provided {@link IBeneficiaryReport} decorator chain. */
     public String generateReport(Beneficiary beneficiary, IBeneficiaryReport report) {
         if (report == null) {
             throw new IllegalArgumentException("Report generator cannot be null.");
         }
         return report.generate(beneficiary);
+    }
+
+    /** Generates a system-wide report using the provided {@link IAllBeneficiariesReport} decorator chain. */
+    public String generateAllBeneficiariesReport(List<Beneficiary> beneficiaries, IAllBeneficiariesReport report) {
+        if (report == null) {
+            throw new IllegalArgumentException("All-beneficiaries report generator cannot be null.");
+        }
+        return report.generate(beneficiaries != null ? beneficiaries : List.of());
     }
 
     /** Undoes the most recent command executed by this manager. */

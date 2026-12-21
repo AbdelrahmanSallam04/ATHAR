@@ -39,7 +39,7 @@ public class ApproveNeedCommand implements IManagerCommand {
         if (need == null) {
             return "Approve need";
         }
-        return "Approved need: " + need.getCategory().getDisplayName() + " â€” " + need.getSummary();
+        return "Approved need: " + need.getCategory().getDisplayName() + " — " + need.getSummary();
     }
 
     public Need getNeed() {

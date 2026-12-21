@@ -318,17 +318,18 @@
                 </Button>
             </HBox>
 
-            <Label text="Generates an organization-wide impact summary plus decorated sections for every registered beneficiary."
+            <Label text="Compose a system-wide analytics report by stacking decorators for overall coverage and each aid category."
                    styleClass="caption" wrapText="true"/>
 
-            <HBox spacing="16">
-                <CheckBox fx:id="allNeedsCheck" text="Needs Section" selected="true"/>
-                <CheckBox fx:id="allReceivedCheck" text="Received Aid" selected="true"/>
-                <CheckBox fx:id="allSummaryCheck" text="Coverage Summary" selected="true"/>
-            </HBox>
+            <FlowPane hgap="16" vgap="8">
+                <CheckBox fx:id="allOverallCoverageCheck" text="Overall Coverage &amp; Decisions" selected="true"/>
+                <CheckBox fx:id="allFinancialCheck" text="Financial Aid" selected="true"/>
+                <CheckBox fx:id="allFoodCheck" text="Food Aid" selected="true"/>
+                <CheckBox fx:id="allClothingCheck" text="Clothing Aid" selected="true"/>
+            </FlowPane>
 
             <TextArea fx:id="allReportOutputArea" editable="false" wrapText="true" prefRowCount="16"
-                      promptText="Click 'Generate All Report' to build a combined impact report for every beneficiary."
+                      promptText="Choose sections above and click 'Generate All Report' to build the system-wide impact report."
                       style="-fx-font-family: 'Consolas', 'Courier New', monospace; -fx-font-size: 12px;"/>
         </VBox>
     </HBox>
