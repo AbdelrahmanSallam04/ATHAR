@@ -5,10 +5,13 @@ import com.nonprofit.pattern.command.AssignTaskCommand;
 import com.nonprofit.pattern.command.CommandInvoker;
 import com.nonprofit.pattern.command.IssueCertificateCommand;
 import com.nonprofit.pattern.command.RejectApplicationCommand;
+import com.nonprofit.pattern.facade.EventFacade;
+import com.nonprofit.pattern.factory.event.EventCreator;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 
+import java.util.Date;
 import java.util.List;
 
 /**
@@ -24,6 +27,10 @@ public class EventManager extends User {
     @Transient
     private CommandInvoker invoker = new CommandInvoker();
 
+    /** Facade the manager creates and runs events through (UML: EventManager --> EventFacade). */
+    @Transient
+    private EventFacade eventFacade;
+
     public EventManager() {
         super();
         setRole("EVENT_MANAGER");
@@ -32,6 +39,30 @@ public class EventManager extends User {
     public EventManager(String name, String contactInfo, String passwordHash) {
         super(name, contactInfo, passwordHash, "EVENT_MANAGER");
     }
+
+    // ---------- Events (through the EventFacade) ----------
+
+    public Event createEvent(EventCreator creator, String name, Date date, String location, int capacity) {
+        return getEventFacade().createEvent(creator, name, date, location, capacity);
+    }
+
+    public void publishEvent(Event event) {
+        getEventFacade().publishEvent(event);
+    }
+
+    public void startEvent(Event event) {
+        getEventFacade().startEvent(event);
+    }
+
+    public void completeEvent(Event event) {
+        getEventFacade().completeEvent(event);
+    }
+
+    public void cancelEvent(Event event, String reason) {
+        getEventFacade().cancelEvent(event, reason);
+    }
+
+    // ---------- Volunteer applications (Command pattern) ----------
 
     /** All applications volunteers sent for this event. */
     public List<VolunteerApplication> trackApplications(Event event) {
@@ -63,6 +94,13 @@ public class EventManager extends User {
     /** Undoes the most recent command executed by this manager. */
     public void undoLastAction() {
         getInvoker().undoLast();
+    }
+
+    public EventFacade getEventFacade() {
+        if (eventFacade == null) {
+            eventFacade = new EventFacade();
+        }
+        return eventFacade;
     }
 
     public CommandInvoker getInvoker() {
