@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.nonprofit.controller.EventsController"
+      stylesheets="@../css/events.css"
+      spacing="24">
+
+    <!-- ===== Header ===== -->
+    <HBox alignment="CENTER_LEFT" spacing="12">
+        <VBox spacing="4" HBox.hgrow="ALWAYS">
+            <Label text="Manage your events" styleClass="h2"/>
+            <Label text="Volunteers are notified when you create an event. Publish it to announce it to donors too."
+                   styleClass="caption" wrapText="true"/>
+        </VBox>
+        <Button text="Create event" styleClass="btn-accent" onAction="#onCreateEvent">
+            <graphic><FontIcon iconLiteral="mdi2p-plus" iconSize="18"/></graphic>
+        </Button>
+    </HBox>
+
+    <!-- ===== Stats ===== -->
+    <HBox spacing="24">
+        <VBox styleClass="stat-card, gold, event-stat" HBox.hgrow="ALWAYS">
+            <Label text="ALL EVENTS" styleClass="stat-label"/>
+            <Label fx:id="totalLabel" text="0" styleClass="stat-value"/>
+            <Label text="Created this session" styleClass="caption"/>
+        </VBox>
+        <VBox styleClass="stat-card, event-stat" HBox.hgrow="ALWAYS">
+            <Label text="DRAFTS" styleClass="stat-label"/>
+            <Label fx:id="draftLabel" text="0" styleClass="stat-value"/>
+            <Label text="Announced to volunteers" styleClass="caption"/>
+        </VBox>
+        <VBox styleClass="stat-card, event-stat" HBox.hgrow="ALWAYS">
+            <Label text="PUBLISHED" styleClass="stat-label"/>
+            <Label fx:id="publishedLabel" text="0" styleClass="stat-value"/>
+            <Label text="Announced to volunteers &amp; donors" styleClass="caption"/>
+        </VBox>
+    </HBox>
+
+    <!-- ===== Event list ===== -->
+    <VBox styleClass="card">
+        <HBox alignment="CENTER_LEFT" spacing="12">
+            <Label text="Events" styleClass="card-title"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label text="Show" styleClass="field-label"/>
+            <ComboBox fx:id="statusFilter" prefWidth="160"/>
+        </HBox>
+        <VBox fx:id="eventList" spacing="10"/>
+        <VBox fx:id="emptyState" styleClass="empty-state">
+            <FontIcon iconLiteral="mdi2c-calendar-blank-outline" iconSize="40"/>
+            <Label fx:id="emptyLabel" text="No events yet. Click “Create event” to add your first one."
+                   styleClass="caption" wrapText="true"/>
+        </VBox>
+        <Label text="Events are kept only while the app is open until the Events module saves them to the database."
+               styleClass="caption" wrapText="true"/>
+    </VBox>
+</VBox>

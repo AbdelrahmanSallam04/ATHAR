@@ -4,6 +4,7 @@ import com.nonprofit.model.Address;
 import com.nonprofit.pattern.template.donation.Donation;
 import com.nonprofit.model.enums.DonationStatus;
 import com.nonprofit.model.Donor;
+import com.nonprofit.model.User;
 import com.nonprofit.service.ProfileService;
 import com.nonprofit.view.Toast;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -34,6 +35,9 @@ public class ProfileController implements ShellAware {
 
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private static final String ALL_TYPES = "All types";
+    private static final String LABEL_EMAIL = "Email";
+    private static final String LABEL_SMS = "SMS";
+    private static final String LABEL_SOCIAL_MEDIA = "Social media";
 
     @FXML private VBox signedOutBox;
     @FXML private VBox profileContent;
@@ -49,6 +53,7 @@ public class ProfileController implements ShellAware {
 
     @FXML private TextField nameField;
     @FXML private TextField contactField;
+    @FXML private ComboBox<String> communicationField;
     @FXML private Label profileError;
     @FXML private Button resetButton;
     @FXML private Button saveButton;
@@ -79,6 +84,11 @@ public class ProfileController implements ShellAware {
 
         nameField.textProperty().addListener((obs, was, is) -> updateSaveState());
         contactField.textProperty().addListener((obs, was, is) -> updateSaveState());
+
+        // Labels shown to the user; the saved values are User.COMM_EMAIL / COMM_SMS / COMM_SOCIAL_MEDIA
+        communicationField.setItems(FXCollections.observableArrayList(
+                LABEL_EMAIL, LABEL_SMS, LABEL_SOCIAL_MEDIA));
+        communicationField.valueProperty().addListener((obs, was, is) -> updateSaveState());
 
         setUpHistoryTable();
         loadProfile();
@@ -145,6 +155,7 @@ public class ProfileController implements ShellAware {
 
         nameField.setText(name);
         contactField.setText(donor.getContactInfo());
+        communicationField.setValue(toLabel(donor.getCommunicationPreference()));
         profileError.setText("");
         updateSaveState();
 
@@ -172,13 +183,15 @@ public class ProfileController implements ShellAware {
     private boolean hasUnsavedChanges() {
         return donor != null
                 && (!nameField.getText().trim().equals(nullToEmpty(donor.getName()))
-                || !contactField.getText().trim().equals(nullToEmpty(donor.getContactInfo())));
+                || !contactField.getText().trim().equals(nullToEmpty(donor.getContactInfo()))
+                || !toCode(communicationField.getValue()).equals(donor.getCommunicationPreference()));
     }
 
     @FXML
     private void onResetProfile() {
         nameField.setText(donor.getName());
         contactField.setText(donor.getContactInfo());
+        communicationField.setValue(toLabel(donor.getCommunicationPreference()));
         profileError.setText("");
     }
 
@@ -187,12 +200,13 @@ public class ProfileController implements ShellAware {
         profileError.setText("");
         String name = nameField.getText();
         String contact = contactField.getText();
+        String communication = toCode(communicationField.getValue());
         saveButton.setDisable(true);
 
         Task<Donor> task = new Task<>() {
             @Override
             protected Donor call() {
-                return profileService.updateProfile(donor, name, contact);
+                return profileService.updateProfile(donor, name, contact, communication);
             }
         };
         task.setOnSucceeded(e -> {
@@ -493,6 +507,24 @@ public class ProfileController implements ShellAware {
     private static String capitalize(String text) {
         String lower = text.toLowerCase();
         return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
+    }
+
+    /** Saved value (EMAIL / SMS / SOCIAL_MEDIA) to the label shown in the dropdown. */
+    private static String toLabel(String code) {
+        return switch (code == null ? "" : code) {
+            case User.COMM_SMS -> LABEL_SMS;
+            case User.COMM_SOCIAL_MEDIA -> LABEL_SOCIAL_MEDIA;
+            default -> LABEL_EMAIL;
+        };
+    }
+
+    /** Dropdown label back to the value saved in the database. */
+    private static String toCode(String label) {
+        return switch (label == null ? "" : label) {
+            case LABEL_SMS -> User.COMM_SMS;
+            case LABEL_SOCIAL_MEDIA -> User.COMM_SOCIAL_MEDIA;
+            default -> User.COMM_EMAIL;
+        };
     }
 
     private static String nullToEmpty(String text) {

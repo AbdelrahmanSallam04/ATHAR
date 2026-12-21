@@ -45,5 +45,6 @@
         <mapping class="com.nonprofit.model.ClothingNeed"/>
         <mapping class="com.nonprofit.model.EventManager"/>
         <mapping class="com.nonprofit.model.BeneficiaryManager"/>
+        <mapping class="com.nonprofit.model.Message"/>
     </session-factory>
 </hibernate-configuration>

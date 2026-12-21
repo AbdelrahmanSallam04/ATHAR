@@ -47,8 +47,24 @@
             </Button>
         </VBox>
 
-        <!-- Communications -->
-        <VBox styleClass="card, action-card" HBox.hgrow="ALWAYS">
+        <!-- Announcements (event managers and beneficiary managers only) -->
+        <VBox fx:id="announcementsCard" styleClass="card, action-card" HBox.hgrow="ALWAYS"
+              visible="false" managed="false">
+            <StackPane styleClass="action-icon">
+                <FontIcon iconLiteral="mdi2b-bullhorn-outline" iconSize="30"/>
+            </StackPane>
+            <Label text="Announce a Post" styleClass="h3"/>
+            <Label fx:id="announcementsCardDesc"
+                   text="Write a post and send it to your audience through their preferred channel."
+                   styleClass="caption" wrapText="true"/>
+            <Region VBox.vgrow="ALWAYS"/>
+            <Button text="Write a post" styleClass="btn-secondary" maxWidth="Infinity" onAction="#onOpenAnnouncements">
+                <graphic><FontIcon iconLiteral="mdi2a-arrow-right" iconSize="18"/></graphic>
+            </Button>
+        </VBox>
+
+        <!-- Communications (volunteers, donors and beneficiaries) -->
+        <VBox fx:id="communicationsCard" styleClass="card, action-card" HBox.hgrow="ALWAYS">
             <StackPane styleClass="action-icon">
                 <FontIcon iconLiteral="mdi2m-message-text-outline" iconSize="30"/>
             </StackPane>

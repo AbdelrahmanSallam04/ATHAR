@@ -1,6 +1,11 @@
 package com.nonprofit.model;
 
+import com.nonprofit.pattern.observer.IEventObserver;
+import com.nonprofit.pattern.strategy.EmailCommunication;
+import com.nonprofit.service.CommunicationService;
 import com.nonprofit.pattern.strategy.ICommunication;
+import com.nonprofit.pattern.strategy.SMSCommunication;
+import com.nonprofit.pattern.strategy.SocialMediaCommunication;
 import jakarta.persistence.*;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,7 +17,7 @@ import java.util.List;
 @Entity
 @Table(name = "users")
 @Inheritance(strategy = InheritanceType.JOINED)
-public abstract class User {
+public abstract class User implements IEventObserver {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -34,8 +39,17 @@ public abstract class User {
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     protected List<Address> savedAddresses = new ArrayList<>();
 
+    public static final String COMM_EMAIL = "EMAIL";
+    public static final String COMM_SMS = "SMS";
+    public static final String COMM_SOCIAL_MEDIA = "SOCIAL_MEDIA";
+
+    /** How the user wants to be contacted: EMAIL, SMS or SOCIAL_MEDIA (saved in the database). */
+    @Column(name = "communication_preference", length = 20)
+    private String communicationPreference = COMM_EMAIL;
+
+    /** Strategy object built from communicationPreference (not saved in the database). */
     @Transient
-    private ICommunication communicationPreference;
+    private ICommunication communicationStrategy;
 
     public User() {
     }
@@ -111,22 +125,44 @@ public abstract class User {
         this.savedAddresses = savedAddresses;
     }
 
-    public ICommunication getCommunicationPreference() {
-        return communicationPreference;
+    /** Saved preference; users created before this column existed default to EMAIL. */
+    public String getCommunicationPreference() {
+        return communicationPreference == null ? COMM_EMAIL : communicationPreference;
     }
 
-    public void setCommunicationPreference(ICommunication communicationPreference) {
+    /** Changes the preference; the matching strategy is rebuilt on the next notify(). */
+    public void setCommunicationPreference(String communicationPreference) {
         this.communicationPreference = communicationPreference;
+        this.communicationStrategy = null;
+    }
+
+    /** Strategy pattern: picks the concrete communication strategy for the saved preference. */
+    public ICommunication getCommunicationStrategy() {
+        if (communicationStrategy == null) {
+            communicationStrategy = switch (getCommunicationPreference()) {
+                case COMM_SMS -> new SMSCommunication();
+                case COMM_SOCIAL_MEDIA -> new SocialMediaCommunication();
+                default -> new EmailCommunication();
+            };
+        }
+        return communicationStrategy;
     }
 
     /**
-     * UML defined notification method. Delegates to communicationPreference strategy when configured.
+     * UML defined notification method. Delegates to the user's communication strategy,
+     * without knowing whether it is email, SMS or social media.
      */
     public void notify(String message) {
-        if (communicationPreference != null) {
-            communicationPreference.send(message, this);
-        } else {
-            System.out.println("[Notification to " + contactInfo + "]: " + message);
-        }
+        getCommunicationStrategy().send(message, this);
+    }
+
+    /**
+     * Observer (UML: User implements IEventObserver). Called by an Event this user attends or
+     * volunteers for. Observer decides WHO is told; the Strategy decides HOW: the message goes
+     * through the user's chosen channel and is saved to their inbox on the Communications page.
+     */
+    @Override
+    public void update(Event event, String message) {
+        new CommunicationService().notifyUser(this, event.getName() + ": " + message);
     }
 }
