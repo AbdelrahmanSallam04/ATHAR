@@ -1,6 +1,7 @@
 package com.nonprofit.controller;
 
 import com.nonprofit.model.*;
+import com.nonprofit.model.enums.*;
 import com.nonprofit.service.InKindDonationService;
 import com.nonprofit.view.ReceiptDialog;
 import com.nonprofit.view.Toast;

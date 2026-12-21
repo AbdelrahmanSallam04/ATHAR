@@ -1,5 +1,10 @@
 package com.nonprofit.model;
 
+import com.nonprofit.model.enums.ClothingCategory;
+import com.nonprofit.model.enums.ClothingSize;
+import com.nonprofit.model.enums.GenderCategory;
+import com.nonprofit.model.enums.NeedCategory;
+import com.nonprofit.model.enums.NeedStatus;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;

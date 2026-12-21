@@ -1,13 +1,13 @@
 package com.nonprofit.controller;
 
 import com.nonprofit.model.Beneficiary;
-import com.nonprofit.model.ClothingCategory;
-import com.nonprofit.model.ClothingSize;
-import com.nonprofit.model.FoodType;
-import com.nonprofit.model.GenderCategory;
+import com.nonprofit.model.enums.ClothingCategory;
+import com.nonprofit.model.enums.ClothingSize;
+import com.nonprofit.model.enums.FoodType;
+import com.nonprofit.model.enums.GenderCategory;
 import com.nonprofit.model.Need;
-import com.nonprofit.model.NeedCategory;
-import com.nonprofit.model.NeedStatus;
+import com.nonprofit.model.enums.NeedCategory;
+import com.nonprofit.model.enums.NeedStatus;
 import com.nonprofit.service.BeneficiaryService;
 import com.nonprofit.util.UserSession;
 import com.nonprofit.view.Toast;
@@ -125,7 +125,7 @@ public class BeneficiaryPortalController {
         recCatCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getCategory().getDisplayName()));
         recDetailsCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getFulfillmentSummary()));
         recDateCol.setCellValueFactory(c -> new SimpleStringProperty(
-                c.getValue().getFulfilledAt() != null ? DATE_FMT.format(c.getValue().getFulfilledAt()) : "—"));
+                c.getValue().getFulfilledAt() != null ? DATE_FMT.format(c.getValue().getFulfilledAt()) : "â€”"));
     }
 
     private void loadBeneficiaryData() {

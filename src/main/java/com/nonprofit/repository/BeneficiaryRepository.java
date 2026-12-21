@@ -1,19 +1,19 @@
 package com.nonprofit.repository;
 
 import com.nonprofit.model.Beneficiary;
-import com.nonprofit.model.ClothingCategory;
+import com.nonprofit.model.enums.ClothingCategory;
 import com.nonprofit.model.ClothingItem;
 import com.nonprofit.model.ClothingNeed;
-import com.nonprofit.model.ClothingSize;
-import com.nonprofit.model.DonationStatus;
+import com.nonprofit.model.enums.ClothingSize;
+import com.nonprofit.model.enums.DonationStatus;
 import com.nonprofit.model.FinancialNeed;
 import com.nonprofit.model.FoodItem;
 import com.nonprofit.model.FoodNeed;
-import com.nonprofit.model.FoodType;
-import com.nonprofit.model.GenderCategory;
-import com.nonprofit.model.ItemStatus;
+import com.nonprofit.model.enums.FoodType;
+import com.nonprofit.model.enums.GenderCategory;
+import com.nonprofit.model.enums.ItemStatus;
 import com.nonprofit.model.Need;
-import com.nonprofit.model.NeedStatus;
+import com.nonprofit.model.enums.NeedStatus;
 import com.nonprofit.model.OrganizationFund;
 import com.nonprofit.pattern.template.donation.ClothesDonation;
 import com.nonprofit.pattern.template.donation.Donation;
@@ -94,7 +94,7 @@ public class BeneficiaryRepository {
         }
     }
 
-    // ─── Incoming In-Kind Donations Intake ────────────────────────────────────
+    // â”€â”€â”€ Incoming In-Kind Donations Intake â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     public List<Donation> findIncomingInKindDonations() {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
@@ -176,7 +176,7 @@ public class BeneficiaryRepository {
         }
     }
 
-    // ─── Available Donated Stock Queries ──────────────────────────────────────
+    // â”€â”€â”€ Available Donated Stock Queries â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     public List<FoodItem> findAvailableFoodItems(FoodType foodType) {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
@@ -211,7 +211,7 @@ public class BeneficiaryRepository {
         }
     }
 
-    // ─── Need & Fulfillment Persistence ───────────────────────────────────────
+    // â”€â”€â”€ Need & Fulfillment Persistence â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     public Need saveNeed(Long beneficiaryId, Need need) {
         Transaction tx = null;

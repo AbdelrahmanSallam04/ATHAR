@@ -1,7 +1,7 @@
 package com.nonprofit.pattern.template.donation;
 
 import com.nonprofit.model.FoodItem;
-import com.nonprofit.model.FulfillmentMethod;
+import com.nonprofit.model.enums.FulfillmentMethod;
 import com.nonprofit.model.Receipt;
 import jakarta.persistence.*;
 import java.util.ArrayList;

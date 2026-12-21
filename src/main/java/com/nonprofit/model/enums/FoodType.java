@@ -1,4 +1,4 @@
-package com.nonprofit.model;
+package com.nonprofit.model.enums;
 
 /**
  * Standardized food item types with built-in standard package/unit sizes and perishability.

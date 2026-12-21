@@ -1,6 +1,7 @@
 package com.nonprofit.service;
 
 import com.nonprofit.model.*;
+import com.nonprofit.model.enums.*;
 import com.nonprofit.repository.DonorRepository;
 import com.nonprofit.repository.InKindDonationRepository;
 import com.nonprofit.util.UserSession;

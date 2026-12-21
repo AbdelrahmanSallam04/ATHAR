@@ -1,17 +1,17 @@
 package com.nonprofit.controller;
 
 import com.nonprofit.model.Beneficiary;
-import com.nonprofit.model.ClothingCategory;
+import com.nonprofit.model.enums.ClothingCategory;
 import com.nonprofit.model.ClothingItem;
 import com.nonprofit.model.ClothingNeed;
-import com.nonprofit.model.ClothingSize;
+import com.nonprofit.model.enums.ClothingSize;
 import com.nonprofit.model.FinancialNeed;
 import com.nonprofit.model.FoodItem;
 import com.nonprofit.model.FoodNeed;
-import com.nonprofit.model.FoodType;
-import com.nonprofit.model.GenderCategory;
+import com.nonprofit.model.enums.FoodType;
+import com.nonprofit.model.enums.GenderCategory;
 import com.nonprofit.model.Need;
-import com.nonprofit.model.NeedStatus;
+import com.nonprofit.model.enums.NeedStatus;
 import com.nonprofit.model.OrganizationFund;
 import com.nonprofit.pattern.command.IManagerCommand;
 import com.nonprofit.pattern.template.donation.Donation;
@@ -162,11 +162,11 @@ public class BeneficiaryManagementController {
         // Incoming donations
         donTypeCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getTypeLabel()));
         donDonorCol.setCellValueFactory(c -> new SimpleStringProperty(
-                c.getValue().getDonor() != null ? safe(c.getValue().getDonor().getName()) : "—"));
+                c.getValue().getDonor() != null ? safe(c.getValue().getDonor().getName()) : "â€”"));
         donSummaryCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getSummary()));
         donMethodCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getMethodLabel()));
         donStatusCol.setCellValueFactory(c -> new SimpleStringProperty(
-                c.getValue().getStatus() != null ? c.getValue().getStatus().getDisplayName() : "—"));
+                c.getValue().getStatus() != null ? c.getValue().getStatus().getDisplayName() : "â€”"));
 
         // Beneficiaries
         benNameCol.setCellValueFactory(c -> new SimpleStringProperty(safe(c.getValue().getName())));
@@ -201,7 +201,7 @@ public class BeneficiaryManagementController {
         recCatCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getCategory().getDisplayName()));
         recDetailsCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getFulfillmentSummary()));
         recDateCol.setCellValueFactory(c -> new SimpleStringProperty(
-                c.getValue().getFulfilledAt() != null ? DATE_FMT.format(c.getValue().getFulfilledAt()) : "—"));
+                c.getValue().getFulfilledAt() != null ? DATE_FMT.format(c.getValue().getFulfilledAt()) : "â€”"));
     }
 
     private void configureSelectionListeners() {
@@ -254,8 +254,8 @@ public class BeneficiaryManagementController {
         }
 
         String statusNote = switch (selectedNeed.getStatus()) {
-            case PENDING -> " (PENDING — approve first in Step 1)";
-            case APPROVED -> " (APPROVED — select stock/funds and click Fulfill Need)";
+            case PENDING -> " (PENDING â€” approve first in Step 1)";
+            case APPROVED -> " (APPROVED â€” select stock/funds and click Fulfill Need)";
             case COVERED -> " (already COVERED)";
             case REJECTED -> " (REJECTED)";
         };
@@ -303,7 +303,7 @@ public class BeneficiaryManagementController {
             cancelDonationBtn.setDisable(true);
         } catch (Exception e) {
             incomingDonationsTable.setItems(FXCollections.emptyObservableList());
-            incomingDonationsLabel.setText("—");
+            incomingDonationsLabel.setText("â€”");
         }
     }
 
@@ -314,7 +314,7 @@ public class BeneficiaryManagementController {
             availableFundsLabel.setText(formatted);
             fundBalanceHint.setText("Available Organization Fund: " + formatted);
         } catch (Exception e) {
-            availableFundsLabel.setText("EGP —");
+            availableFundsLabel.setText("EGP â€”");
             fundBalanceHint.setText("Could not load fund balance.");
         }
     }
@@ -369,7 +369,7 @@ public class BeneficiaryManagementController {
         generateReportBtn.setDisable(!hasBen);
 
         if (hasBen) {
-            selectedSummaryLabel.setText(selectedBeneficiary.getName() + " — " + formatCoverage(selectedBeneficiary));
+            selectedSummaryLabel.setText(selectedBeneficiary.getName() + " â€” " + formatCoverage(selectedBeneficiary));
             needsTable.setItems(FXCollections.observableArrayList(selectedBeneficiary.getNeeds()));
             receivedTable.setItems(FXCollections.observableArrayList(selectedBeneficiary.getFulfilledNeeds()));
         } else {
@@ -402,7 +402,7 @@ public class BeneficiaryManagementController {
         undoBtn.setDisable(history.isEmpty());
     }
 
-    // ─── Incoming Donation Actions ────────────────────────────────────────────
+    // â”€â”€â”€ Incoming Donation Actions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     @FXML
     private void onMarkDonationReceived() {
@@ -413,7 +413,7 @@ public class BeneficiaryManagementController {
             service.markDonationReceived(selected.getDonationId());
             refreshIncomingDonations();
             updateFulfillmentPane();
-            Toast.success(markReceivedBtn, "Donation marked RECEIVED — items are now AVAILABLE.");
+            Toast.success(markReceivedBtn, "Donation marked RECEIVED â€” items are now AVAILABLE.");
         } catch (Exception e) {
             feedbackLabel.setText("Failed to mark donation received: " + e.getMessage());
             Toast.error(markReceivedBtn, "Action failed.");
@@ -435,7 +435,7 @@ public class BeneficiaryManagementController {
         }
     }
 
-    // ─── Manager Actions (Two-Step Command Pattern) ──────────────────────────
+    // â”€â”€â”€ Manager Actions (Two-Step Command Pattern) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     @FXML
     private void onApproveNeed() {
@@ -445,7 +445,7 @@ public class BeneficiaryManagementController {
             service.approveNeed(selectedBeneficiary, selectedNeed);
             refreshDetailsPane();
             refreshCommandHistory();
-            Toast.success(approveNeedBtn, "Need approved — ready for Step 2 (Fulfill Need).");
+            Toast.success(approveNeedBtn, "Need approved â€” ready for Step 2 (Fulfill Need).");
         } catch (Exception e) {
             feedbackLabel.setText(e.getMessage());
             Toast.error(approveNeedBtn, "Could not approve need.");
@@ -528,7 +528,7 @@ public class BeneficiaryManagementController {
         }
     }
 
-    // ─── Impact Report (Decorator Pattern) ────────────────────────────────────
+    // â”€â”€â”€ Impact Report (Decorator Pattern) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     @FXML
     private void onGenerateReport() {
@@ -550,7 +550,7 @@ public class BeneficiaryManagementController {
         loadData(id);
     }
 
-    // ─── Helpers ──────────────────────────────────────────────────────────────
+    // â”€â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     private static void setVisibleManaged(Node node, boolean visible) {
         if (node != null) {
@@ -563,7 +563,7 @@ public class BeneficiaryManagementController {
         List<Need> needs = b.getNeeds();
         long active = needs.stream().filter(n -> n.getStatus() != NeedStatus.REJECTED).count();
         if (active == 0) {
-            return "—";
+            return "â€”";
         }
         long covered = needs.stream().filter(Need::isCovered).count();
         return String.format("%.0f%% (%d/%d)", (covered * 100.0) / active, covered, active);
@@ -583,6 +583,6 @@ public class BeneficiaryManagementController {
     }
 
     private static String safe(String value) {
-        return value != null ? value : "—";
+        return value != null ? value : "â€”";
     }
 }

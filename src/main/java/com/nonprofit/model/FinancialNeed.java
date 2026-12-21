@@ -1,5 +1,7 @@
 package com.nonprofit.model;
 
+import com.nonprofit.model.enums.NeedCategory;
+import com.nonprofit.model.enums.NeedStatus;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 

@@ -1,4 +1,4 @@
-package com.nonprofit.model;
+package com.nonprofit.model.enums;
 
 /**
  * Lifecycle status of a beneficiary's {@link Need} in the two-step workflow:

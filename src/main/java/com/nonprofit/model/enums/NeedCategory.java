@@ -1,4 +1,4 @@
-package com.nonprofit.model;
+package com.nonprofit.model.enums;
 
 /**
  * Strict categories of beneficiary needs, matching the three supported donation types.
