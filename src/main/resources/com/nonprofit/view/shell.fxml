@@ -44,6 +44,9 @@
             <ToggleButton fx:id="beneficiaryMgmtNav" text="Beneficiaries" userData="beneficiary-management" toggleGroup="$navGroup" styleClass="sidebar-item">
                 <graphic><FontIcon iconLiteral="mdi2a-account-group-outline" iconSize="20"/></graphic>
             </ToggleButton>
+            <ToggleButton fx:id="eventRegistrationNav" text="Events" userData="event-registration" toggleGroup="$navGroup" styleClass="sidebar-item">
+                <graphic><FontIcon iconLiteral="mdi2t-ticket-outline" iconSize="20"/></graphic>
+            </ToggleButton>
             <ToggleButton fx:id="communicationsNav" text="Communications" userData="communications" toggleGroup="$navGroup" styleClass="sidebar-item">
                 <graphic><FontIcon iconLiteral="mdi2m-message-text-outline" iconSize="20"/></graphic>
             </ToggleButton>
