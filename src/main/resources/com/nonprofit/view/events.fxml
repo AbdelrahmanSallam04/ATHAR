@@ -29,7 +29,7 @@
         <VBox styleClass="stat-card, gold, event-stat" HBox.hgrow="ALWAYS">
             <Label text="ALL EVENTS" styleClass="stat-label"/>
             <Label fx:id="totalLabel" text="0" styleClass="stat-value"/>
-            <Label text="Created this session" styleClass="caption"/>
+            <Label text="Saved events" styleClass="caption"/>
         </VBox>
         <VBox styleClass="stat-card, event-stat" HBox.hgrow="ALWAYS">
             <Label text="DRAFTS" styleClass="stat-label"/>
@@ -37,9 +37,9 @@
             <Label text="Announced to volunteers" styleClass="caption"/>
         </VBox>
         <VBox styleClass="stat-card, event-stat" HBox.hgrow="ALWAYS">
-            <Label text="PUBLISHED" styleClass="stat-label"/>
+            <Label text="OPEN FOR REGISTRATION" styleClass="stat-label"/>
             <Label fx:id="publishedLabel" text="0" styleClass="stat-value"/>
-            <Label text="Announced to volunteers &amp; donors" styleClass="caption"/>
+            <Label text="Open or full, announced to volunteers &amp; donors" styleClass="caption"/>
         </VBox>
     </HBox>
 
@@ -57,7 +57,5 @@
             <Label fx:id="emptyLabel" text="No events yet. Click “Create event” to add your first one."
                    styleClass="caption" wrapText="true"/>
         </VBox>
-        <Label text="Events are kept only while the app is open until the Events module saves them to the database."
-               styleClass="caption" wrapText="true"/>
     </VBox>
 </VBox>
