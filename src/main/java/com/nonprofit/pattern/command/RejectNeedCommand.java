@@ -39,7 +39,7 @@ public class RejectNeedCommand implements IManagerCommand {
         if (need == null) {
             return "Reject need";
         }
-        return "Rejected need: " + need.getCategory().getDisplayName() + " â€” " + need.getSummary();
+        return "Rejected need: " + need.getCategory().getDisplayName() + " — " + need.getSummary();
     }
 
     public Need getNeed() {

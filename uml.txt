@@ -551,10 +551,12 @@ classDiagram
             -IDatabase database
             +approveNeed(beneficiary: Beneficiary, need: Need)
             +rejectNeed(beneficiary: Beneficiary, need: Need)
+            +changeNeedStatus(beneficiary: Beneficiary, need: Need, targetStatus: NeedStatus, fund: OrganizationFund)
             +fulfillFinancialNeed(beneficiary: Beneficiary, need: FinancialNeed, fund: OrganizationFund, amount: double)
             +fulfillFoodNeed(beneficiary: Beneficiary, need: FoodNeed, items: List~FoodItem~)
             +fulfillClothingNeed(beneficiary: Beneficiary, need: ClothingNeed, items: List~ClothingItem~)
             +generateReport(beneficiary: Beneficiary, report: IBeneficiaryReport) String
+            +generateAllBeneficiariesReport(beneficiaries: List~Beneficiary~, report: IAllBeneficiariesReport) String
             +undoLastAction()
         }
 
@@ -716,6 +718,42 @@ classDiagram
             +CoverageSummaryDecorator(report: IBeneficiaryReport)
             +generate(beneficiary: Beneficiary) String
         }
+
+        class IAllBeneficiariesReport {
+            <<interface>>
+            +generate(beneficiaries: List~Beneficiary~) String
+        }
+
+        class BaseAllBeneficiariesReport {
+            +generate(beneficiaries: List~Beneficiary~) String
+        }
+
+        class AllBeneficiariesReportDecorator {
+            <<abstract>>
+            #IAllBeneficiariesReport wrappedReport
+            +AllBeneficiariesReportDecorator(report: IAllBeneficiariesReport)
+            +generate(beneficiaries: List~Beneficiary~) String
+        }
+
+        class OverallCoverageDecorator {
+            +OverallCoverageDecorator(report: IAllBeneficiariesReport)
+            +generate(beneficiaries: List~Beneficiary~) String
+        }
+
+        class FinancialAidReportDecorator {
+            +FinancialAidReportDecorator(report: IAllBeneficiariesReport)
+            +generate(beneficiaries: List~Beneficiary~) String
+        }
+
+        class FoodAidReportDecorator {
+            +FoodAidReportDecorator(report: IAllBeneficiariesReport)
+            +generate(beneficiaries: List~Beneficiary~) String
+        }
+
+        class ClothingAidReportDecorator {
+            +ClothingAidReportDecorator(report: IAllBeneficiariesReport)
+            +generate(beneficiaries: List~Beneficiary~) String
+        }
     }
 
     %% =====================================================================
@@ -785,6 +823,20 @@ classDiagram
             +getDescription() String
         }
 
+        class ChangeNeedStatusCommand {
+            -Need need
+            -NeedStatus targetStatus
+            -OrganizationFund fund
+            -NeedStatus previousStatus
+            -LocalDateTime previousFulfilledAt
+            -Double refundedAmount
+            -List~FoodItem~ releasedFoodItems
+            -List~ClothingItem~ releasedClothingItems
+            +execute()
+            +undo()
+            +getDescription() String
+        }
+
         class FulfillNeedCommand {
             -Need need
             -OrganizationFund fund
@@ -815,7 +867,7 @@ classDiagram
     DatabaseProxy --> RealDatabaseConnection : creates lazily and forwards to
     DatabaseConfig ..> DatabaseProxy : creates once at startup
     EventFacade --> IDatabase : saves events through
-    BeneficiaryManager --> IDatabase : saves needs / resources through
+    BeneficiaryManager --> IDatabase : saves needs / fulfillments through
     Donation --> IDatabase : saves donations through
 
     %% =====================================================================
@@ -968,6 +1020,15 @@ classDiagram
     ReportDecorator <|-- NeedsSectionDecorator : extends
     ReportDecorator <|-- ReceivedSectionDecorator : extends
     ReportDecorator <|-- CoverageSummaryDecorator : extends
+    BeneficiaryManager ..> IAllBeneficiariesReport : requests system reports from
+    IAllBeneficiariesReport ..> Beneficiary : aggregates
+    IAllBeneficiariesReport <|.. BaseAllBeneficiariesReport : implements
+    IAllBeneficiariesReport <|.. AllBeneficiariesReportDecorator : implements
+    AllBeneficiariesReportDecorator o-- IAllBeneficiariesReport : wraps
+    AllBeneficiariesReportDecorator <|-- OverallCoverageDecorator : extends
+    AllBeneficiariesReportDecorator <|-- FinancialAidReportDecorator : extends
+    AllBeneficiariesReportDecorator <|-- FoodAidReportDecorator : extends
+    AllBeneficiariesReportDecorator <|-- ClothingAidReportDecorator : extends
 
     %% =====================================================================
     %%  Relationships — Commands
@@ -978,6 +1039,7 @@ classDiagram
     IManagerCommand <|.. IssueCertificateCommand
     IManagerCommand <|.. ApproveNeedCommand
     IManagerCommand <|.. RejectNeedCommand
+    IManagerCommand <|.. ChangeNeedStatusCommand
     IManagerCommand <|.. FulfillNeedCommand
     CommandInvoker o-- IManagerCommand : history
     EventManager --> CommandInvoker : invokes through
@@ -988,6 +1050,7 @@ classDiagram
     EventManager ..> IssueCertificateCommand : creates
     BeneficiaryManager ..> ApproveNeedCommand : creates
     BeneficiaryManager ..> RejectNeedCommand : creates
+    BeneficiaryManager ..> ChangeNeedStatusCommand : creates
     BeneficiaryManager ..> FulfillNeedCommand : creates
     ApproveApplicationCommand --> VolunteerApplication : receiver
     RejectApplicationCommand --> VolunteerApplication : receiver
@@ -996,6 +1059,10 @@ classDiagram
     IssueCertificateCommand ..> Certificate : creates
     ApproveNeedCommand --> Need : receiver
     RejectNeedCommand --> Need : receiver
+    ChangeNeedStatusCommand --> Need : updates / reopens
+    ChangeNeedStatusCommand --> OrganizationFund : refunds to
+    ChangeNeedStatusCommand --> FoodItem : returns to available
+    ChangeNeedStatusCommand --> ClothingItem : returns to available
     FulfillNeedCommand --> Need : fulfills
     FulfillNeedCommand --> OrganizationFund : withdraws from
     FulfillNeedCommand --> FoodItem : marks given away

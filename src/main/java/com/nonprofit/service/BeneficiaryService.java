@@ -19,10 +19,16 @@ import com.nonprofit.pattern.command.ChangeNeedStatusCommand;
 import com.nonprofit.pattern.command.FulfillNeedCommand;
 import com.nonprofit.pattern.command.IManagerCommand;
 import com.nonprofit.pattern.command.RejectNeedCommand;
+import com.nonprofit.pattern.decorator.BaseAllBeneficiariesReport;
 import com.nonprofit.pattern.decorator.BaseBeneficiaryReport;
+import com.nonprofit.pattern.decorator.ClothingAidReportDecorator;
 import com.nonprofit.pattern.decorator.CoverageSummaryDecorator;
+import com.nonprofit.pattern.decorator.FinancialAidReportDecorator;
+import com.nonprofit.pattern.decorator.FoodAidReportDecorator;
+import com.nonprofit.pattern.decorator.IAllBeneficiariesReport;
 import com.nonprofit.pattern.decorator.IBeneficiaryReport;
 import com.nonprofit.pattern.decorator.NeedsSectionDecorator;
+import com.nonprofit.pattern.decorator.OverallCoverageDecorator;
 import com.nonprofit.pattern.decorator.ReceivedSectionDecorator;
 import com.nonprofit.pattern.template.donation.Donation;
 import com.nonprofit.repository.BeneficiaryRepository;
@@ -354,60 +360,28 @@ public class BeneficiaryService {
     }
 
     /**
-     * Generates a combined impact report for ALL beneficiaries using the same Decorator chain,
-     * preceded by an organization-wide summary header.
+     * Generates a system-wide impact report across all beneficiaries using the dedicated
+     * {@link IAllBeneficiariesReport} Decorator chain.
      */
     public String generateAllBeneficiariesReport(List<Beneficiary> beneficiaries,
-                                                 boolean includeNeeds,
-                                                 boolean includeReceived,
-                                                 boolean includeSummary) {
-        List<Beneficiary> list = beneficiaries != null ? beneficiaries : List.of();
-        IBeneficiaryReport report = buildReportDecoratorChain(includeNeeds, includeReceived, includeSummary);
-
-        long totalNeeds = 0;
-        long pending = 0;
-        long approved = 0;
-        long covered = 0;
-        long rejected = 0;
-        double totalDisbursed = 0.0;
-
-        for (Beneficiary b : list) {
-            for (Need n : b.getNeeds()) {
-                totalNeeds++;
-                if (n.getStatus() == NeedStatus.PENDING) pending++;
-                else if (n.getStatus() == NeedStatus.APPROVED) approved++;
-                else if (n.getStatus() == NeedStatus.COVERED) covered++;
-                else if (n.getStatus() == NeedStatus.REJECTED) rejected++;
-
-                if (n instanceof FinancialNeed fn && fn.getAllocatedAmount() != null) {
-                    totalDisbursed += fn.getAllocatedAmount();
-                }
-            }
+                                                 boolean includeOverallCoverage,
+                                                 boolean includeFinancialAid,
+                                                 boolean includeFoodAid,
+                                                 boolean includeClothingAid) {
+        IAllBeneficiariesReport report = new BaseAllBeneficiariesReport();
+        if (includeOverallCoverage) {
+            report = new OverallCoverageDecorator(report);
         }
-
-        long activeNeeds = totalNeeds - rejected;
-        double overallPct = activeNeeds > 0 ? (covered * 100.0) / activeNeeds : 0.0;
-
-        StringBuilder sb = new StringBuilder();
-        sb.append("########################################\n");
-        sb.append("   ATHAR — ALL BENEFICIARIES REPORT\n");
-        sb.append("########################################\n");
-        sb.append(String.format("Total Beneficiaries : %d\n", list.size()));
-        sb.append(String.format("Total Needs         : %d (Pending: %d, Approved: %d, Covered: %d, Rejected: %d)\n",
-                totalNeeds, pending, approved, covered, rejected));
-        sb.append(String.format("Total Financial Aid : EGP %,.2f disbursed\n", totalDisbursed));
-        sb.append(String.format("Overall Coverage    : %.1f%% of non-rejected needs covered\n", overallPct));
-        sb.append("########################################\n");
-
-        if (list.isEmpty()) {
-            sb.append("\nNo beneficiaries registered.\n");
-            return sb.toString();
+        if (includeFinancialAid) {
+            report = new FinancialAidReportDecorator(report);
         }
-
-        for (Beneficiary b : list) {
-            sb.append("\n").append(manager.generateReport(b, report));
+        if (includeFoodAid) {
+            report = new FoodAidReportDecorator(report);
         }
-        return sb.toString();
+        if (includeClothingAid) {
+            report = new ClothingAidReportDecorator(report);
+        }
+        return manager.generateAllBeneficiariesReport(beneficiaries, report);
     }
 
     private static IBeneficiaryReport buildReportDecoratorChain(boolean includeNeeds,

@@ -27,7 +27,7 @@ public class NeedsSectionDecorator extends ReportDecorator {
         for (int i = 0; i < needs.size(); i++) {
             Need need = needs.get(i);
             String status = need.getStatus() != null ? need.getStatus().name() : NeedStatus.PENDING.name();
-            sb.append(String.format("  %d. [%s] %s â€” %s\n",
+            sb.append(String.format("  %d. [%s] %s — %s\n",
                     i + 1, status, need.getCategory().getDisplayName(), need.getSummary()));
         }
         return sb.toString();
