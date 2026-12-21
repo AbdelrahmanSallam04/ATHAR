@@ -13,6 +13,7 @@ public class DonationService {
 
     private final MoneyDonationRepository moneyDonationRepository;
     private final DonorRepository donorRepository;
+    private final CommunicationService communicationService = new CommunicationService();
 
     public DonationService() {
         this(new MoneyDonationRepository(), new DonorRepository());
@@ -41,6 +42,10 @@ public class DonationService {
 
         Receipt receipt = donation.processDonation();
         moneyDonationRepository.saveWithExistingDonor(donation, donor);
+
+        // Thank-you through the donor's chosen channel (Email / SMS / Social media)
+        communicationService.notifyUser(donor, String.format(
+                "Thank you! We received your donation of EGP %,.2f.", amount));
         return receipt;
     }
 

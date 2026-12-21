@@ -1,0 +1,74 @@
+/* =====================================================================
+   Communications page (communications.fxml).
+   Uses the colour tokens defined in athar.css.
+   ===================================================================== */
+
+/* ---------- Channel option cards (Email / SMS / Social media) ---------- */
+.channel-option {
+    -fx-pref-width: 100px; /* equal widths when grown inside the HBox */
+    -fx-background-color: -athar-surface;
+    -fx-border-color: -athar-border;
+    -fx-border-width: 1px;
+    -fx-border-radius: 12px;
+    -fx-background-radius: 12px;
+    -fx-padding: 14px 16px;
+    -fx-alignment: center-left;
+    -fx-cursor: hand;
+}
+.channel-option:hover {
+    -fx-border-color: -athar-gold;
+}
+.channel-option:selected {
+    -fx-background-color: -athar-cream;
+    -fx-border-color: -athar-gold;
+    -fx-border-width: 2px;
+    -fx-padding: 13px 15px; /* keeps the size the same with the thicker border */
+}
+.channel-option:focused {
+    -fx-effect: dropshadow(gaussian, rgba(184, 144, 58, 0.35), 8, 0, 0, 0);
+}
+
+.channel-icon {
+    -fx-min-width: 40px;
+    -fx-min-height: 40px;
+    -fx-max-width: 40px;
+    -fx-max-height: 40px;
+    -fx-alignment: center;
+    -fx-background-color: -athar-gold-light;
+    -fx-background-radius: 10px;
+}
+.channel-icon .ikonli-font-icon { -fx-icon-color: -athar-gold-dark; }
+
+.channel-name {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -athar-navy;
+}
+.channel-check { -fx-icon-color: -athar-gold-dark; }
+
+.contact-line {
+    -fx-text-fill: -athar-muted;
+    -fx-graphic-text-gap: 8px;
+}
+.contact-line .ikonli-font-icon { -fx-icon-color: -athar-muted; }
+
+/* ---------- Inbox ---------- */
+.message-row {
+    -fx-background-color: -athar-surface-alt;
+    -fx-background-radius: 10px;
+    -fx-padding: 12px 16px;
+    -fx-spacing: 14px;
+    -fx-alignment: top-left;
+}
+.message-row.announcement {
+    -fx-background-color: -athar-cream;
+    -fx-border-color: transparent transparent transparent -athar-gold;
+    -fx-border-width: 0 0 0 4px;
+}
+.message-icon .ikonli-font-icon { -fx-icon-color: -athar-navy-light; }
+.message-row.announcement .message-icon .ikonli-font-icon { -fx-icon-color: -athar-gold-dark; }
+
+.message-text {
+    -fx-text-fill: -athar-text;
+    -fx-font-size: 14px;
+}

@@ -37,6 +37,9 @@ public class ShellController {
             "donations", "/com/nonprofit/view/donation-types.fxml",
             "beneficiary-portal", "/com/nonprofit/view/beneficiary-portal.fxml",
             "beneficiary-management", "/com/nonprofit/view/beneficiary-management.fxml",
+            "communications", "/com/nonprofit/view/communications.fxml",
+            "events", "/com/nonprofit/view/events.fxml",
+            "announcements", "/com/nonprofit/view/announcements.fxml",
             "profile", "/com/nonprofit/view/profile.fxml");
 
     @FXML private ToggleGroup navGroup;
@@ -44,6 +47,9 @@ public class ShellController {
     @FXML private ToggleButton donationsNav;
     @FXML private ToggleButton beneficiaryPortalNav;
     @FXML private ToggleButton beneficiaryMgmtNav;
+    @FXML private ToggleButton communicationsNav;
+    @FXML private ToggleButton eventsNav;
+    @FXML private ToggleButton announcementsNav;
     @FXML private ToggleButton profileNav;
     @FXML private Label pageTitle;
     @FXML private VBox contentArea;
@@ -121,10 +127,17 @@ public class ShellController {
         boolean isDonor = "DONOR".equals(role);
         boolean isBeneficiary = "BENEFICIARY".equals(role);
         boolean isBeneficiaryManager = "BENEFICIARY_MANAGER".equals(role);
+        boolean isEventManager = "EVENT_MANAGER".equals(role);
 
         setNavVisible(donationsNav, isDonor);
         setNavVisible(beneficiaryPortalNav, isBeneficiary);
         setNavVisible(beneficiaryMgmtNav, isBeneficiaryManager);
+        // Only volunteers, donors and beneficiaries receive communications (admins post from there)
+        setNavVisible(communicationsNav,
+                isDonor || isBeneficiary || "VOLUNTEER".equals(role) || "ADMIN".equals(role));
+        setNavVisible(eventsNav, isEventManager);
+        // Managers post announcements to their audience: volunteers/donors or beneficiaries
+        setNavVisible(announcementsNav, isEventManager || isBeneficiaryManager);
         setNavVisible(profileNav, isDonor);
     }
 

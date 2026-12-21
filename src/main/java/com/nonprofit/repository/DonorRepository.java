@@ -64,16 +64,17 @@ public class DonorRepository {
     }
 
     /**
-     * Updates the donor's name and contact info; returns the saved donor
+     * Updates the donor's name, contact info and communication preference; returns the saved donor
      * (with addresses loaded).
      */
-    public Donor updateProfile(Long donorId, String name, String contactInfo) {
+    public Donor updateProfile(Long donorId, String name, String contactInfo, String communicationPreference) {
         Transaction tx = null;
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             tx = session.beginTransaction();
             Donor managedDonor = session.get(Donor.class, donorId);
             managedDonor.setName(name);
             managedDonor.setContactInfo(contactInfo);
+            managedDonor.setCommunicationPreference(communicationPreference);
             tx.commit();
             return managedDonor;
         } catch (RuntimeException e) {

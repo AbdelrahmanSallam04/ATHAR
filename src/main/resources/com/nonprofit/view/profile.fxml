@@ -69,6 +69,10 @@
                         <Label text="Email or phone *" styleClass="field-label"/>
                         <TextField fx:id="contactField"/>
                     </VBox>
+                    <VBox spacing="6" GridPane.columnIndex="0" GridPane.rowIndex="1">
+                        <Label text="Preferred communication" styleClass="field-label"/>
+                        <ComboBox fx:id="communicationField" maxWidth="Infinity"/>
+                    </VBox>
                 </GridPane>
                 <Label text="Your email or phone is also what you use to sign in."
                        styleClass="caption" wrapText="true"/>

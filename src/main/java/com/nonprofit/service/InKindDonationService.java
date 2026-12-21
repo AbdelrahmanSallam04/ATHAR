@@ -16,6 +16,7 @@ public class InKindDonationService {
 
     private final InKindDonationRepository inKindDonationRepository;
     private final DonorRepository donorRepository;
+    private final CommunicationService communicationService = new CommunicationService();
 
     public InKindDonationService() {
         this(new InKindDonationRepository(), new DonorRepository());
@@ -65,8 +66,25 @@ public class InKindDonationService {
     public Receipt submitInKindDonations(Donor donor, List<ClothingItem> clothingItems,
                                          List<FoodItem> foodItems, FulfillmentMethod method,
                                          Address address) {
-        return inKindDonationRepository.saveInKindDonations(
+        Receipt receipt = inKindDonationRepository.saveInKindDonations(
                 donor, clothingItems, foodItems, method, address
         );
+
+        // Thank-you through the donor's chosen channel (Email / SMS / Social media)
+        String nextStep = method == FulfillmentMethod.COURIER_PICKUP
+                ? "Our courier will contact you to arrange the pickup."
+                : "Please drop your items off at our office.";
+        communicationService.notifyUser(donor, "Thank you for your " + describeItems(clothingItems, foodItems)
+                + " donation! " + nextStep);
+        return receipt;
+    }
+
+    private static String describeItems(List<ClothingItem> clothingItems, List<FoodItem> foodItems) {
+        boolean clothes = clothingItems != null && !clothingItems.isEmpty();
+        boolean food = foodItems != null && !foodItems.isEmpty();
+        if (clothes && food) {
+            return "food and clothes";
+        }
+        return clothes ? "clothes" : "food";
     }
 }
