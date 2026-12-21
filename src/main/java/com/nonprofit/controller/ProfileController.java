@@ -56,6 +56,7 @@ public class ProfileController implements ShellAware {
     @FXML private VBox addressList;
     @FXML private Label noAddressesLabel;
 
+    @FXML private TextField historySearchField;
     @FXML private ComboBox<String> typeFilter;
     @FXML private TableView<Donation> historyTable;
     @FXML private TableColumn<Donation, String> dateColumn;
@@ -105,7 +106,7 @@ public class ProfileController implements ShellAware {
 
         ProgressIndicator spinner = new ProgressIndicator();
         spinner.setMaxSize(36, 36);
-        historyTable.setPlaceholder(new VBox(10, spinner, new Label("Loading your donationsâ€¦")) {{
+        historyTable.setPlaceholder(new VBox(10, spinner, new Label("Loading your donations…")) {{
             setAlignment(javafx.geometry.Pos.CENTER);
         }});
 
@@ -381,9 +382,46 @@ public class ProfileController implements ShellAware {
 
         typeFilter.setItems(FXCollections.observableArrayList(ALL_TYPES, "Money", "Food", "Clothes"));
         typeFilter.getSelectionModel().select(ALL_TYPES);
-        typeFilter.valueProperty().addListener((obs, was, selected) ->
-                filteredDonations.setPredicate(donation ->
-                        ALL_TYPES.equals(selected) || donation.getTypeLabel().equals(selected)));
+        typeFilter.valueProperty().addListener((obs, was, selected) -> applyHistoryFilter());
+        if (historySearchField != null) {
+            historySearchField.textProperty().addListener((obs, was, text) -> applyHistoryFilter());
+        }
+    }
+
+    @FXML
+    private void onSearchHistory() {
+        applyHistoryFilter();
+    }
+
+    @FXML
+    private void onClearHistorySearch() {
+        if (historySearchField != null) {
+            historySearchField.clear();
+        }
+        typeFilter.getSelectionModel().select(ALL_TYPES);
+        applyHistoryFilter();
+    }
+
+    private void applyHistoryFilter() {
+        String selected = typeFilter.getValue();
+        String query = historySearchField == null || historySearchField.getText() == null
+                ? "" : historySearchField.getText().trim().toLowerCase();
+
+        filteredDonations.setPredicate(donation -> {
+            if (selected != null && !ALL_TYPES.equals(selected) && !donation.getTypeLabel().equals(selected)) {
+                return false;
+            }
+            if (query.isEmpty()) {
+                return true;
+            }
+            String date = donation.getDonatedAt() != null ? donation.getDonatedAt().format(DATE_FORMAT).toLowerCase() : "";
+            String type = donation.getTypeLabel().toLowerCase();
+            String details = donation.getSummary().toLowerCase();
+            String method = donation.getMethodLabel().toLowerCase();
+            String status = donation.getStatus() != null ? donation.getStatus().getDisplayName().toLowerCase() : "";
+            return date.contains(query) || type.contains(query) || details.contains(query)
+                    || method.contains(query) || status.contains(query);
+        });
     }
 
     private static <T> TableCell<Donation, T> badgeCell(java.util.function.Function<T, String> styleFor,

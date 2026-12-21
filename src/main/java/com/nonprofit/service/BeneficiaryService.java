@@ -61,7 +61,7 @@ public class BeneficiaryService {
         return new BeneficiaryManager();
     }
 
-    // â”€â”€â”€ Queries â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ─── Queries ──────────────────────────────────────────────────────────────
 
     public List<Beneficiary> getAllBeneficiaries() {
         List<Beneficiary> all = repository.findAllWithDetails();
@@ -99,7 +99,7 @@ public class BeneficiaryService {
         return repository.findAvailableClothingItems(category, gender, size);
     }
 
-    // â”€â”€â”€ Structured Beneficiary Need Requests (Polymorphic Need Subclasses) â”€â”€
+    // ─── Structured Beneficiary Need Requests (Polymorphic Need Subclasses) ──
 
     public FinancialNeed submitFinancialNeed(Beneficiary beneficiary, double amountEGP, String description) {
         validateBeneficiary(beneficiary);
@@ -156,7 +156,7 @@ public class BeneficiaryService {
         }
     }
 
-    // â”€â”€â”€ Manager Actions (Two-Step Command Pattern) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ─── Manager Actions (Two-Step Command Pattern) ──────────────────────────
 
     /** Step 1: Approve a PENDING need so it stays open and eligible for fulfillment. */
     public void approveNeed(Beneficiary beneficiary, Need need) {
@@ -264,12 +264,76 @@ public class BeneficiaryService {
         return manager.getInvoker().getHistory();
     }
 
-    // â”€â”€â”€ Impact Reports (Decorator Pattern) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ─── Impact Reports (Decorator Pattern) ───────────────────────────────────
 
     public String generateImpactReport(Beneficiary beneficiary,
                                        boolean includeNeeds,
                                        boolean includeReceived,
                                        boolean includeSummary) {
+        IBeneficiaryReport report = buildReportDecoratorChain(includeNeeds, includeReceived, includeSummary);
+        return manager.generateReport(beneficiary, report);
+    }
+
+    /**
+     * Generates a combined impact report for ALL beneficiaries using the same Decorator chain,
+     * preceded by an organization-wide summary header.
+     */
+    public String generateAllBeneficiariesReport(List<Beneficiary> beneficiaries,
+                                                 boolean includeNeeds,
+                                                 boolean includeReceived,
+                                                 boolean includeSummary) {
+        List<Beneficiary> list = beneficiaries != null ? beneficiaries : List.of();
+        IBeneficiaryReport report = buildReportDecoratorChain(includeNeeds, includeReceived, includeSummary);
+
+        long totalNeeds = 0;
+        long pending = 0;
+        long approved = 0;
+        long covered = 0;
+        long rejected = 0;
+        double totalDisbursed = 0.0;
+
+        for (Beneficiary b : list) {
+            for (Need n : b.getNeeds()) {
+                totalNeeds++;
+                if (n.getStatus() == NeedStatus.PENDING) pending++;
+                else if (n.getStatus() == NeedStatus.APPROVED) approved++;
+                else if (n.getStatus() == NeedStatus.COVERED) covered++;
+                else if (n.getStatus() == NeedStatus.REJECTED) rejected++;
+
+                if (n instanceof FinancialNeed fn && fn.getAllocatedAmount() != null) {
+                    totalDisbursed += fn.getAllocatedAmount();
+                }
+            }
+        }
+
+        long activeNeeds = totalNeeds - rejected;
+        double overallPct = activeNeeds > 0 ? (covered * 100.0) / activeNeeds : 0.0;
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("########################################\n");
+        sb.append("   ATHAR — ALL BENEFICIARIES REPORT\n");
+        sb.append("########################################\n");
+        sb.append(String.format("Total Beneficiaries : %d\n", list.size()));
+        sb.append(String.format("Total Needs         : %d (Pending: %d, Approved: %d, Covered: %d, Rejected: %d)\n",
+                totalNeeds, pending, approved, covered, rejected));
+        sb.append(String.format("Total Financial Aid : EGP %,.2f disbursed\n", totalDisbursed));
+        sb.append(String.format("Overall Coverage    : %.1f%% of non-rejected needs covered\n", overallPct));
+        sb.append("########################################\n");
+
+        if (list.isEmpty()) {
+            sb.append("\nNo beneficiaries registered.\n");
+            return sb.toString();
+        }
+
+        for (Beneficiary b : list) {
+            sb.append("\n").append(manager.generateReport(b, report));
+        }
+        return sb.toString();
+    }
+
+    private static IBeneficiaryReport buildReportDecoratorChain(boolean includeNeeds,
+                                                                boolean includeReceived,
+                                                                boolean includeSummary) {
         IBeneficiaryReport report = new BaseBeneficiaryReport();
         if (includeNeeds) {
             report = new NeedsSectionDecorator(report);
@@ -280,7 +344,7 @@ public class BeneficiaryService {
         if (includeSummary) {
             report = new CoverageSummaryDecorator(report);
         }
-        return manager.generateReport(beneficiary, report);
+        return report;
     }
 
     public BeneficiaryManager getManager() {

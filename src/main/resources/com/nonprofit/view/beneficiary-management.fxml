@@ -6,13 +6,13 @@
 
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.nonprofit.controller.BeneficiaryManagementController"
-      spacing="20">
+      spacing="18">
 
     <!-- Header -->
     <HBox alignment="CENTER_LEFT" spacing="12">
-        <VBox spacing="4" HBox.hgrow="ALWAYS">
+        <VBox spacing="3" HBox.hgrow="ALWAYS">
             <Label text="Beneficiary Management" styleClass="h2"/>
-            <Label text="Receive in-kind donations, approve needs, fulfill them directly with stock/funds (Command + Undo), and build impact reports (Decorator)."
+            <Label text="Review requests, manage beneficiaries, verify incoming donations, and generate impact reports."
                    styleClass="caption"/>
         </VBox>
         <Button fx:id="undoBtn" text="Undo Last Action" styleClass="btn-secondary" onAction="#onUndo" disable="true">
@@ -34,7 +34,7 @@
             <Label fx:id="incomingDonationsLabel" text="0" styleClass="stat-value"/>
         </VBox>
         <VBox styleClass="stat-card" HBox.hgrow="ALWAYS">
-            <Label text="PENDING / APPROVED NEEDS" styleClass="stat-label"/>
+            <Label text="OPEN NEEDS" styleClass="stat-label"/>
             <Label fx:id="openNeedsLabel" text="0" styleClass="stat-value"/>
         </VBox>
         <VBox styleClass="stat-card" HBox.hgrow="ALWAYS">
@@ -48,93 +48,82 @@
         <graphic><FontIcon iconLiteral="mdi2a-alert-circle-outline" iconSize="18"/></graphic>
     </Label>
 
-    <!-- Incoming In-Kind Donations Card (STILL_PENDING -> AVAILABLE) -->
-    <VBox styleClass="card" spacing="12">
-        <HBox alignment="CENTER_LEFT" spacing="10">
-            <VBox spacing="2">
-                <Label text="Incoming In-Kind Donations (Intake)" styleClass="card-title"/>
-                <Label text="Items start STILL_PENDING until you mark the donation RECEIVED, making them AVAILABLE to allocate."
-                       styleClass="caption"/>
-            </VBox>
-            <Region HBox.hgrow="ALWAYS"/>
-            <Button fx:id="markReceivedBtn" text="Mark Received" styleClass="btn-accent" onAction="#onMarkDonationReceived" disable="true">
-                <graphic><FontIcon iconLiteral="mdi2c-check-circle-outline" iconSize="16"/></graphic>
-            </Button>
-            <Button fx:id="cancelDonationBtn" text="Cancel" styleClass="btn-danger" onAction="#onCancelDonation" disable="true">
-                <graphic><FontIcon iconLiteral="mdi2c-close-circle-outline" iconSize="16"/></graphic>
-            </Button>
-        </HBox>
-        <TableView fx:id="incomingDonationsTable" prefHeight="155">
-            <columns>
-                <TableColumn fx:id="donTypeCol" text="Type" prefWidth="90"/>
-                <TableColumn fx:id="donDonorCol" text="Donor" prefWidth="150"/>
-                <TableColumn fx:id="donSummaryCol" text="Items" prefWidth="340"/>
-                <TableColumn fx:id="donMethodCol" text="Fulfillment" prefWidth="130"/>
-                <TableColumn fx:id="donStatusCol" text="Status" prefWidth="150"/>
-            </columns>
-            <placeholder>
-                <Label text="No pending in-kind donations awaiting receipt." styleClass="muted"/>
-            </placeholder>
-        </TableView>
-    </VBox>
+    <!-- Segmented Tab Navigation -->
+    <HBox spacing="10" alignment="CENTER_LEFT">
+        <fx:define>
+            <ToggleGroup fx:id="sectionTabs"/>
+        </fx:define>
+        <ToggleButton fx:id="requestsTab" text="Requests &amp; Fulfillment" toggleGroup="$sectionTabs"
+                      styleClass="segmented-tab" selected="true">
+            <graphic><FontIcon iconLiteral="mdi2c-clipboard-check-outline" iconSize="18"/></graphic>
+        </ToggleButton>
+        <ToggleButton fx:id="beneficiariesTab" text="Beneficiaries" toggleGroup="$sectionTabs"
+                      styleClass="segmented-tab">
+            <graphic><FontIcon iconLiteral="mdi2a-account-group-outline" iconSize="18"/></graphic>
+        </ToggleButton>
+        <ToggleButton fx:id="incomingTab" text="Incoming Donations" toggleGroup="$sectionTabs"
+                      styleClass="segmented-tab">
+            <graphic><FontIcon iconLiteral="mdi2t-truck-delivery-outline" iconSize="18"/></graphic>
+        </ToggleButton>
+        <ToggleButton fx:id="reportsTab" text="Impact Reports" toggleGroup="$sectionTabs"
+                      styleClass="segmented-tab">
+            <graphic><FontIcon iconLiteral="mdi2f-file-chart-outline" iconSize="18"/></graphic>
+        </ToggleButton>
+    </HBox>
 
-    <!-- Beneficiary Selector Card -->
-    <VBox styleClass="card" spacing="12">
-        <HBox alignment="CENTER_LEFT" spacing="12">
-            <Label text="Select Beneficiary" styleClass="card-title"/>
-            <Region HBox.hgrow="ALWAYS"/>
-            <Label fx:id="selectedSummaryLabel" text="No beneficiary selected" styleClass="badge, badge-neutral"/>
-        </HBox>
-        <TableView fx:id="beneficiariesTable" prefHeight="165">
-            <columns>
-                <TableColumn fx:id="benNameCol" text="Name" prefWidth="210"/>
-                <TableColumn fx:id="benContactCol" text="Contact Info" prefWidth="220"/>
-                <TableColumn fx:id="benNeedsCol" text="Total Needs" prefWidth="100"/>
-                <TableColumn fx:id="benFulfilledCol" text="Fulfilled" prefWidth="100"/>
-                <TableColumn fx:id="benCoverageCol" text="Coverage" prefWidth="120"/>
-            </columns>
-            <placeholder>
-                <Label text="No beneficiaries registered yet. Create a Beneficiary account from the signup screen."
-                       styleClass="muted"/>
-            </placeholder>
-        </TableView>
-    </VBox>
+    <!-- =================================================================== -->
+    <!-- TAB 1: REQUESTS & FULFILLMENT (Side-by-side workspace)               -->
+    <!-- =================================================================== -->
+    <HBox fx:id="requestsPane" spacing="16" alignment="TOP_LEFT">
 
-    <!-- Needs Management Card (Step 1: Approve / Reject PENDING needs) -->
-    <VBox styleClass="card" spacing="12">
-        <HBox alignment="CENTER_LEFT" spacing="10">
-            <VBox spacing="2">
-                <Label text="Beneficiary Needs (Step 1: Approve or Reject)" styleClass="card-title"/>
-                <Label text="Approve a PENDING need so it stays open and ready for Step 2 (Fulfillment below)."
-                       styleClass="caption"/>
-            </VBox>
-            <Region HBox.hgrow="ALWAYS"/>
-            <Button fx:id="approveNeedBtn" text="Approve Need" styleClass="btn-primary" onAction="#onApproveNeed" disable="true">
-                <graphic><FontIcon iconLiteral="mdi2c-check-circle-outline" iconSize="16"/></graphic>
-            </Button>
-            <Button fx:id="rejectNeedBtn" text="Reject Need" styleClass="btn-danger" onAction="#onRejectNeed" disable="true">
-                <graphic><FontIcon iconLiteral="mdi2c-close-circle-outline" iconSize="16"/></graphic>
-            </Button>
-        </HBox>
-        <TableView fx:id="needsTable" prefHeight="205">
-            <columns>
-                <TableColumn fx:id="needCatCol" text="Category" prefWidth="110"/>
-                <TableColumn fx:id="needDescCol" text="Requested Item / Details" prefWidth="350"/>
-                <TableColumn fx:id="needStatusCol" text="Status" prefWidth="130"/>
-                <TableColumn fx:id="needFulfillmentCol" text="Fulfilled With" prefWidth="240"/>
-            </columns>
-            <placeholder>
-                <Label text="Select a beneficiary to view and evaluate their needs." styleClass="muted"/>
-            </placeholder>
-        </TableView>
-    </VBox>
+        <!-- Left: Searchable Requests Queue + Approve/Reject -->
+        <VBox styleClass="card" spacing="12" HBox.hgrow="ALWAYS">
+            <HBox alignment="CENTER_LEFT" spacing="10">
+                <VBox spacing="2">
+                    <Label text="All Beneficiary Requests" styleClass="card-title"/>
+                    <Label text="Step 1: Approve or Reject a PENDING request. Step 2: Fulfill APPROVED requests on the right."
+                           styleClass="caption"/>
+                </VBox>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button fx:id="approveNeedBtn" text="Approve" styleClass="btn-primary" onAction="#onApproveNeed" disable="true">
+                    <graphic><FontIcon iconLiteral="mdi2c-check-circle-outline" iconSize="16"/></graphic>
+                </Button>
+                <Button fx:id="rejectNeedBtn" text="Reject" styleClass="btn-danger" onAction="#onRejectNeed" disable="true">
+                    <graphic><FontIcon iconLiteral="mdi2c-close-circle-outline" iconSize="16"/></graphic>
+                </Button>
+            </HBox>
 
-    <!-- Step 2: Fulfill APPROVED Need & Received Aid Summary -->
-    <HBox spacing="16" alignment="TOP_LEFT">
-        <!-- Fulfill Selected APPROVED Need Card -->
-        <VBox styleClass="card" spacing="12" prefWidth="450">
-            <Label text="Fulfill Approved Need (Step 2)" styleClass="card-title"/>
-            <Label fx:id="fulfillNeedHint" text="Select an APPROVED need above to choose matching available stock or funds."
+            <!-- Search & Status Filter Bar -->
+            <HBox spacing="8" alignment="CENTER_LEFT">
+                <TextField fx:id="requestSearchField" promptText="Search by beneficiary, item, category, or notes..."
+                           HBox.hgrow="ALWAYS" onAction="#onSearchRequests"/>
+                <ComboBox fx:id="requestStatusFilter" prefWidth="135"/>
+                <Button text="Search" styleClass="btn-secondary" onAction="#onSearchRequests">
+                    <graphic><FontIcon iconLiteral="mdi2m-magnify" iconSize="16"/></graphic>
+                </Button>
+                <Button text="Clear" styleClass="btn-ghost" onAction="#onClearRequestSearch">
+                    <graphic><FontIcon iconLiteral="mdi2c-close" iconSize="15"/></graphic>
+                </Button>
+            </HBox>
+
+            <TableView fx:id="needsTable" prefHeight="390">
+                <columns>
+                    <TableColumn fx:id="needBenCol" text="Beneficiary" prefWidth="135"/>
+                    <TableColumn fx:id="needCatCol" text="Category" prefWidth="95"/>
+                    <TableColumn fx:id="needDescCol" text="Requested Item / Details" prefWidth="250"/>
+                    <TableColumn fx:id="needStatusCol" text="Status" prefWidth="110"/>
+                    <TableColumn fx:id="needFulfillmentCol" text="Fulfilled With" prefWidth="180"/>
+                </columns>
+                <placeholder>
+                    <Label text="No matching beneficiary requests found." styleClass="muted"/>
+                </placeholder>
+            </TableView>
+        </VBox>
+
+        <!-- Right: Step 2 Fulfill Selected APPROVED Need -->
+        <VBox styleClass="card" spacing="12" prefWidth="370" minWidth="340">
+            <Label text="Fulfill Approved Request" styleClass="card-title"/>
+            <Label fx:id="fulfillNeedHint" text="Select an APPROVED request from the list to fulfill it with real stock or funds."
                    styleClass="caption" wrapText="true"/>
 
             <!-- FinancialNeed Fulfillment Pane -->
@@ -154,8 +143,8 @@
                     <ComboBox fx:id="foodTypeFilterCombo" maxWidth="Infinity"/>
                 </VBox>
                 <VBox spacing="6">
-                    <Label text="Available Food Items (Ctrl/Shift-click to pick multiple)" styleClass="field-label"/>
-                    <ListView fx:id="availableFoodList" prefHeight="155">
+                    <Label text="Available Food Items (Ctrl/Shift-click for multiple)" styleClass="field-label"/>
+                    <ListView fx:id="availableFoodList" prefHeight="220">
                         <placeholder>
                             <Label text="No AVAILABLE food items match this filter." styleClass="muted"/>
                         </placeholder>
@@ -165,9 +154,9 @@
 
             <!-- ClothingNeed Fulfillment Pane -->
             <VBox fx:id="clothingFulfillBox" spacing="10" visible="false" managed="false">
-                <HBox spacing="8">
+                <HBox spacing="6">
                     <VBox spacing="4" HBox.hgrow="ALWAYS">
-                        <Label text="Category" styleClass="field-label"/>
+                        <Label text="Item" styleClass="field-label"/>
                         <ComboBox fx:id="clothingCatFilterCombo" maxWidth="Infinity"/>
                     </VBox>
                     <VBox spacing="4" HBox.hgrow="ALWAYS">
@@ -180,8 +169,8 @@
                     </VBox>
                 </HBox>
                 <VBox spacing="6">
-                    <Label text="Available Clothing Items (Ctrl/Shift-click to pick multiple)" styleClass="field-label"/>
-                    <ListView fx:id="availableClothingList" prefHeight="155">
+                    <Label text="Available Clothing Items (Ctrl/Shift-click for multiple)" styleClass="field-label"/>
+                    <ListView fx:id="availableClothingList" prefHeight="220">
                         <placeholder>
                             <Label text="No AVAILABLE clothing items match these filters." styleClass="muted"/>
                         </placeholder>
@@ -189,62 +178,167 @@
                 </VBox>
             </VBox>
 
-            <Button fx:id="fulfillBtn" text="Fulfill Need" styleClass="btn-accent" maxWidth="Infinity"
+            <Region VBox.vgrow="ALWAYS"/>
+
+            <Button fx:id="fulfillBtn" text="Fulfill Request" styleClass="btn-accent" maxWidth="Infinity"
                     onAction="#onFulfillNeed" disable="true">
                 <graphic><FontIcon iconLiteral="mdi2p-package-variant-closed" iconSize="16"/></graphic>
             </Button>
         </VBox>
+    </HBox>
 
-        <!-- Received Aid Table (directly from fulfilled Needs) -->
-        <VBox styleClass="card" spacing="12" HBox.hgrow="ALWAYS">
-            <Label text="Received Aid &amp; Items" styleClass="card-title"/>
-            <TableView fx:id="receivedTable" prefHeight="310">
+    <!-- =================================================================== -->
+    <!-- TAB 2: BENEFICIARIES DIRECTORY / LEADERBOARD                         -->
+    <!-- =================================================================== -->
+    <VBox fx:id="beneficiariesPane" spacing="16" visible="false" managed="false">
+        <VBox styleClass="card" spacing="12">
+            <HBox alignment="CENTER_LEFT" spacing="10">
+                <Label text="Beneficiaries Overview" styleClass="card-title"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="selectedSummaryLabel" text="Select a beneficiary to view received aid" styleClass="badge, badge-neutral"/>
+            </HBox>
+
+            <!-- Search Bar -->
+            <HBox spacing="8" alignment="CENTER_LEFT">
+                <TextField fx:id="beneficiarySearchField" promptText="Search beneficiaries by name or contact info..."
+                           HBox.hgrow="ALWAYS" onAction="#onSearchBeneficiaries"/>
+                <Button text="Search" styleClass="btn-secondary" onAction="#onSearchBeneficiaries">
+                    <graphic><FontIcon iconLiteral="mdi2m-magnify" iconSize="16"/></graphic>
+                </Button>
+                <Button text="Clear" styleClass="btn-ghost" onAction="#onClearBeneficiarySearch">
+                    <graphic><FontIcon iconLiteral="mdi2c-close" iconSize="15"/></graphic>
+                </Button>
+            </HBox>
+
+            <TableView fx:id="beneficiariesTable" prefHeight="230">
                 <columns>
-                    <TableColumn fx:id="recCatCol" text="Category" prefWidth="105"/>
-                    <TableColumn fx:id="recDetailsCol" text="Items / Funds Given" prefWidth="320"/>
-                    <TableColumn fx:id="recDateCol" text="Date Fulfilled" prefWidth="150"/>
+                    <TableColumn fx:id="benNameCol" text="Name" prefWidth="210"/>
+                    <TableColumn fx:id="benContactCol" text="Contact Info" prefWidth="240"/>
+                    <TableColumn fx:id="benNeedsCol" text="Total Needs" prefWidth="110"/>
+                    <TableColumn fx:id="benFulfilledCol" text="Fulfilled" prefWidth="110"/>
+                    <TableColumn fx:id="benCoverageCol" text="Coverage" prefWidth="140"/>
                 </columns>
                 <placeholder>
-                    <Label text="No needs fulfilled for this beneficiary yet." styleClass="muted"/>
+                    <Label text="No matching beneficiaries found." styleClass="muted"/>
                 </placeholder>
             </TableView>
         </VBox>
-    </HBox>
 
-    <!-- Impact Report (Decorator) & Command History (Command) -->
-    <HBox spacing="16" alignment="TOP_LEFT">
-        <!-- Impact Report Builder -->
-        <VBox styleClass="card" spacing="12" HBox.hgrow="ALWAYS">
+        <VBox styleClass="card" spacing="12">
+            <Label text="Received Aid &amp; Items (Selected Beneficiary)" styleClass="card-title"/>
+            <TableView fx:id="receivedTable" prefHeight="210">
+                <columns>
+                    <TableColumn fx:id="recCatCol" text="Category" prefWidth="120"/>
+                    <TableColumn fx:id="recDetailsCol" text="Items / Funds Given" prefWidth="480"/>
+                    <TableColumn fx:id="recDateCol" text="Date Fulfilled" prefWidth="180"/>
+                </columns>
+                <placeholder>
+                    <Label text="Select a beneficiary above to see what aid they have received." styleClass="muted"/>
+                </placeholder>
+            </TableView>
+        </VBox>
+    </VBox>
+
+    <!-- =================================================================== -->
+    <!-- TAB 3: INCOMING IN-KIND DONATIONS (INTAKE)                           -->
+    <!-- =================================================================== -->
+    <VBox fx:id="incomingPane" styleClass="card" spacing="12" visible="false" managed="false">
+        <HBox alignment="CENTER_LEFT" spacing="10">
+            <VBox spacing="2">
+                <Label text="Incoming In-Kind Donations (Intake)" styleClass="card-title"/>
+                <Label text="Items stay STILL_PENDING until you mark the donation RECEIVED, which makes them AVAILABLE to allocate."
+                       styleClass="caption"/>
+            </VBox>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="markReceivedBtn" text="Mark Received" styleClass="btn-accent" onAction="#onMarkDonationReceived" disable="true">
+                <graphic><FontIcon iconLiteral="mdi2c-check-circle-outline" iconSize="16"/></graphic>
+            </Button>
+            <Button fx:id="cancelDonationBtn" text="Cancel" styleClass="btn-danger" onAction="#onCancelDonation" disable="true">
+                <graphic><FontIcon iconLiteral="mdi2c-close-circle-outline" iconSize="16"/></graphic>
+            </Button>
+        </HBox>
+
+        <!-- Search Bar -->
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <TextField fx:id="incomingSearchField" promptText="Search incoming donations by donor, item, type, or fulfillment..."
+                       HBox.hgrow="ALWAYS" onAction="#onSearchIncoming"/>
+            <Button text="Search" styleClass="btn-secondary" onAction="#onSearchIncoming">
+                <graphic><FontIcon iconLiteral="mdi2m-magnify" iconSize="16"/></graphic>
+            </Button>
+            <Button text="Clear" styleClass="btn-ghost" onAction="#onClearIncomingSearch">
+                <graphic><FontIcon iconLiteral="mdi2c-close" iconSize="15"/></graphic>
+            </Button>
+        </HBox>
+
+        <TableView fx:id="incomingDonationsTable" prefHeight="380">
+            <columns>
+                <TableColumn fx:id="donTypeCol" text="Type" prefWidth="90"/>
+                <TableColumn fx:id="donDonorCol" text="Donor" prefWidth="160"/>
+                <TableColumn fx:id="donSummaryCol" text="Items" prefWidth="360"/>
+                <TableColumn fx:id="donMethodCol" text="Fulfillment" prefWidth="140"/>
+                <TableColumn fx:id="donStatusCol" text="Status" prefWidth="160"/>
+            </columns>
+            <placeholder>
+                <Label text="No matching incoming in-kind donations." styleClass="muted"/>
+            </placeholder>
+        </TableView>
+    </VBox>
+
+    <!-- =================================================================== -->
+    <!-- TAB 4: IMPACT REPORTS (Single Beneficiary + All Beneficiaries)       -->
+    <!-- =================================================================== -->
+    <HBox fx:id="reportsPane" spacing="16" alignment="TOP_LEFT" visible="false" managed="false">
+
+        <!-- Left Card: Single Beneficiary Report (built-in picker, no prior row click needed) -->
+        <VBox styleClass="card" spacing="12" HBox.hgrow="ALWAYS" prefWidth="100">
             <HBox alignment="CENTER_LEFT" spacing="10">
-                <Label text="Impact Report Builder (Decorator Pattern)" styleClass="card-title"/>
+                <Label text="Single Beneficiary Report" styleClass="card-title"/>
                 <Region HBox.hgrow="ALWAYS"/>
-                <Button fx:id="generateReportBtn" text="Generate Report" styleClass="btn-primary"
-                        onAction="#onGenerateReport" disable="true">
+                <Button fx:id="generateSingleReportBtn" text="Generate Report" styleClass="btn-primary"
+                        onAction="#onGenerateSingleReport">
                     <graphic><FontIcon iconLiteral="mdi2f-file-document-outline" iconSize="16"/></graphic>
                 </Button>
             </HBox>
 
-            <HBox spacing="20">
-                <CheckBox fx:id="includeNeedsCheck" text="Needs Section" selected="true"/>
-                <CheckBox fx:id="includeReceivedCheck" text="Received Aid &amp; Items" selected="true"/>
-                <CheckBox fx:id="includeSummaryCheck" text="Coverage Summary" selected="true"/>
+            <VBox spacing="6">
+                <Label text="Choose Beneficiary" styleClass="field-label"/>
+                <ComboBox fx:id="reportBeneficiaryCombo" maxWidth="Infinity" promptText="Select a beneficiary..."/>
+            </VBox>
+
+            <HBox spacing="16">
+                <CheckBox fx:id="singleNeedsCheck" text="Needs Section" selected="true"/>
+                <CheckBox fx:id="singleReceivedCheck" text="Received Aid" selected="true"/>
+                <CheckBox fx:id="singleSummaryCheck" text="Coverage Summary" selected="true"/>
             </HBox>
 
-            <TextArea fx:id="reportOutputArea" editable="false" wrapText="true" prefRowCount="12"
-                      promptText="Select a beneficiary and click 'Generate Report' to compose the report using decorators."
+            <TextArea fx:id="singleReportOutputArea" editable="false" wrapText="true" prefRowCount="16"
+                      promptText="Choose any beneficiary above and click 'Generate Report'."
                       style="-fx-font-family: 'Consolas', 'Courier New', monospace; -fx-font-size: 12px;"/>
         </VBox>
 
-        <!-- Command History -->
-        <VBox styleClass="card" spacing="12" prefWidth="350">
-            <Label text="Action History (Command Pattern)" styleClass="card-title"/>
-            <Label text="Most recent action appears at the top. Click 'Undo Last Action' to revert."
+        <!-- Right Card: All Beneficiaries Combined Report (replaces Command History corner) -->
+        <VBox styleClass="card" spacing="12" HBox.hgrow="ALWAYS" prefWidth="100">
+            <HBox alignment="CENTER_LEFT" spacing="10">
+                <Label text="All Beneficiaries Report" styleClass="card-title"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button fx:id="generateAllReportBtn" text="Generate All Report" styleClass="btn-accent"
+                        onAction="#onGenerateAllReport">
+                    <graphic><FontIcon iconLiteral="mdi2f-file-document-multiple-outline" iconSize="16"/></graphic>
+                </Button>
+            </HBox>
+
+            <Label text="Generates an organization-wide impact summary plus decorated sections for every registered beneficiary."
                    styleClass="caption" wrapText="true"/>
-            <ListView fx:id="commandHistoryList" prefHeight="250">
-                <placeholder>
-                    <Label text="No manager actions recorded yet." styleClass="muted"/>
-                </placeholder>
-            </ListView>
+
+            <HBox spacing="16">
+                <CheckBox fx:id="allNeedsCheck" text="Needs Section" selected="true"/>
+                <CheckBox fx:id="allReceivedCheck" text="Received Aid" selected="true"/>
+                <CheckBox fx:id="allSummaryCheck" text="Coverage Summary" selected="true"/>
+            </HBox>
+
+            <TextArea fx:id="allReportOutputArea" editable="false" wrapText="true" prefRowCount="16"
+                      promptText="Click 'Generate All Report' to build a combined impact report for every beneficiary."
+                      style="-fx-font-family: 'Consolas', 'Courier New', monospace; -fx-font-size: 12px;"/>
         </VBox>
     </HBox>
 

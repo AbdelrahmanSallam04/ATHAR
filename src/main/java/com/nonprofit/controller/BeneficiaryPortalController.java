@@ -13,6 +13,8 @@ import com.nonprofit.util.UserSession;
 import com.nonprofit.view.Toast;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.collections.transformation.FilteredList;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.control.*;
@@ -54,6 +56,8 @@ public class BeneficiaryPortalController {
     @FXML private Button submitNeedBtn;
     @FXML private Label needFormError;
 
+    @FXML private TextField needSearchField;
+    @FXML private ComboBox<String> needStatusFilter;
     @FXML private TableView<Need> needsTable;
     @FXML private TableColumn<Need, String> needCatCol;
     @FXML private TableColumn<Need, String> needDescCol;
@@ -66,6 +70,8 @@ public class BeneficiaryPortalController {
     @FXML private TableColumn<Need, String> recDateCol;
 
     private final BeneficiaryService service = new BeneficiaryService();
+    private final ObservableList<Need> needsMaster = FXCollections.observableArrayList();
+    private final FilteredList<Need> filteredNeeds = new FilteredList<>(needsMaster, n -> true);
     private Beneficiary activeBeneficiary;
 
     @FXML
@@ -89,6 +95,11 @@ public class BeneficiaryPortalController {
         needFormError.managedProperty().bind(needFormError.textProperty().isNotEmpty());
         needFormError.visibleProperty().bind(needFormError.managedProperty());
 
+        needStatusFilter.getItems().setAll("All", "PENDING", "APPROVED", "COVERED", "REJECTED");
+        needStatusFilter.setValue("All");
+        needStatusFilter.valueProperty().addListener((obs, o, n) -> applyNeedFilter());
+        needSearchField.textProperty().addListener((obs, o, n) -> applyNeedFilter());
+
         updateNeedFormMode(NeedCategory.FOOD);
         configureTables();
         loadBeneficiaryData();
@@ -101,6 +112,8 @@ public class BeneficiaryPortalController {
     }
 
     private void configureTables() {
+        needsTable.setItems(filteredNeeds);
+        needsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         needCatCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getCategory().getDisplayName()));
         needDescCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getSummary()));
         needStatusCol.setCellValueFactory(c -> new SimpleStringProperty(
@@ -122,10 +135,11 @@ public class BeneficiaryPortalController {
         });
         needFulfillmentCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getFulfillmentSummary()));
 
+        receivedTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         recCatCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getCategory().getDisplayName()));
         recDetailsCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getFulfillmentSummary()));
         recDateCol.setCellValueFactory(c -> new SimpleStringProperty(
-                c.getValue().getFulfilledAt() != null ? DATE_FMT.format(c.getValue().getFulfilledAt()) : "â€”"));
+                c.getValue().getFulfilledAt() != null ? DATE_FMT.format(c.getValue().getFulfilledAt()) : "—"));
     }
 
     private void loadBeneficiaryData() {
@@ -148,7 +162,7 @@ public class BeneficiaryPortalController {
         List<Need> needs = activeBeneficiary.getNeeds();
         List<Need> fulfilled = activeBeneficiary.getFulfilledNeeds();
 
-        needsTable.setItems(FXCollections.observableArrayList(needs));
+        needsMaster.setAll(needs);
         receivedTable.setItems(FXCollections.observableArrayList(fulfilled));
 
         long open = needs.stream()
@@ -199,6 +213,38 @@ public class BeneficiaryPortalController {
             needFormError.setText(e.getMessage());
             Toast.error(submitNeedBtn, "Failed to submit need.");
         }
+    }
+
+    @FXML
+    private void onSearchNeeds() {
+        applyNeedFilter();
+    }
+
+    @FXML
+    private void onClearNeedSearch() {
+        needSearchField.clear();
+        needStatusFilter.setValue("All");
+        applyNeedFilter();
+    }
+
+    private void applyNeedFilter() {
+        String query = needSearchField.getText() == null ? "" : needSearchField.getText().trim().toLowerCase();
+        String statusPick = needStatusFilter.getValue();
+
+        filteredNeeds.setPredicate(need -> {
+            if (statusPick != null && !"All".equals(statusPick)) {
+                if (need.getStatus() == null || !statusPick.equalsIgnoreCase(need.getStatus().name())) {
+                    return false;
+                }
+            }
+            if (query.isEmpty()) return true;
+            String cat = need.getCategory().getDisplayName().toLowerCase();
+            String summary = need.getSummary().toLowerCase();
+            String fulfillment = need.getFulfillmentSummary().toLowerCase();
+            String status = need.getStatus() != null ? need.getStatus().name().toLowerCase() : "";
+            return cat.contains(query) || summary.contains(query)
+                    || fulfillment.contains(query) || status.contains(query);
+        });
     }
 
     @FXML

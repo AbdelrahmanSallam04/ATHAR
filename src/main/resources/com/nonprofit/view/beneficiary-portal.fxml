@@ -109,6 +109,17 @@
     <!-- Requested Needs Table -->
     <VBox styleClass="card" spacing="12">
         <Label text="My Requested Needs" styleClass="card-title"/>
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <TextField fx:id="needSearchField" promptText="Search your requests by item, category, notes, or status..."
+                       HBox.hgrow="ALWAYS" onAction="#onSearchNeeds"/>
+            <ComboBox fx:id="needStatusFilter" prefWidth="135"/>
+            <Button text="Search" styleClass="btn-secondary" onAction="#onSearchNeeds">
+                <graphic><FontIcon iconLiteral="mdi2m-magnify" iconSize="16"/></graphic>
+            </Button>
+            <Button text="Clear" styleClass="btn-ghost" onAction="#onClearNeedSearch">
+                <graphic><FontIcon iconLiteral="mdi2c-close" iconSize="15"/></graphic>
+            </Button>
+        </HBox>
         <TableView fx:id="needsTable" prefHeight="240">
             <columns>
                 <TableColumn fx:id="needCatCol" text="Category" prefWidth="110"/>
