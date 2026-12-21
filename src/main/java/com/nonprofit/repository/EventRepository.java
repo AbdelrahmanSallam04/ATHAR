@@ -24,10 +24,22 @@ public class EventRepository {
         inTransaction(session -> session.merge(event));
     }
 
-    /** All events, in no particular order (callers sort them). */
+    /**
+     * All events, in no particular order (callers sort them), with their tickets and
+     * waiting list loaded so they can be used after the session closes.
+     */
     public List<Event> findAll() {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
-            return session.createQuery("from Event", Event.class).getResultList();
+            List<Event> events = session.createQuery(
+                    "select distinct e from Event e left join fetch e.tickets", Event.class).getResultList();
+            if (!events.isEmpty()) {
+                // Second query fills the waiting lists of the same (already loaded) events
+                session.createQuery(
+                        "select distinct e from Event e left join fetch e.waitingList where e in :events", Event.class)
+                        .setParameter("events", events)
+                        .getResultList();
+            }
+            return events;
         }
     }
 

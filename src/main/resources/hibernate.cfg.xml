@@ -48,6 +48,10 @@
         <mapping class="com.nonprofit.model.Fundraiser"/>
         <mapping class="com.nonprofit.model.Workshop"/>
         <mapping class="com.nonprofit.model.OutreachProgram"/>
+        <mapping class="com.nonprofit.model.Ticket"/>
+        <mapping class="com.nonprofit.model.DonorTicket"/>
+        <mapping class="com.nonprofit.model.BeneficiaryTicket"/>
+        <mapping class="com.nonprofit.model.VolunteerTicket"/>
         <mapping class="com.nonprofit.model.BeneficiaryManager"/>
         <mapping class="com.nonprofit.model.Message"/>
     </session-factory>
