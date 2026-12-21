@@ -39,6 +39,7 @@ public class ShellController {
             "beneficiary-management", "/com/nonprofit/view/beneficiary-management.fxml",
             "communications", "/com/nonprofit/view/communications.fxml",
             "events", "/com/nonprofit/view/events.fxml",
+            "volunteer-events", "/com/nonprofit/view/volunteer-events.fxml",
             "announcements", "/com/nonprofit/view/announcements.fxml",
             "profile", "/com/nonprofit/view/profile.fxml");
 
@@ -49,6 +50,7 @@ public class ShellController {
     @FXML private ToggleButton beneficiaryMgmtNav;
     @FXML private ToggleButton communicationsNav;
     @FXML private ToggleButton eventsNav;
+    @FXML private ToggleButton volunteerNav;
     @FXML private ToggleButton announcementsNav;
     @FXML private ToggleButton profileNav;
     @FXML private Label pageTitle;
@@ -136,6 +138,7 @@ public class ShellController {
         setNavVisible(communicationsNav,
                 isDonor || isBeneficiary || "VOLUNTEER".equals(role) || "ADMIN".equals(role));
         setNavVisible(eventsNav, isEventManager);
+        setNavVisible(volunteerNav, "VOLUNTEER".equals(role));
         // Managers post announcements to their audience: volunteers/donors or beneficiaries
         setNavVisible(announcementsNav, isEventManager || isBeneficiaryManager);
         setNavVisible(profileNav, isDonor);

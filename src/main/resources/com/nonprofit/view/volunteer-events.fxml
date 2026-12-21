@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.nonprofit.controller.VolunteerEventsController"
+      stylesheets="@../css/events.css"
+      spacing="24">
+
+    <!-- ===== Header ===== -->
+    <VBox spacing="4">
+        <Label text="Volunteer at our events" styleClass="h2"/>
+        <Label text="Apply to help at an upcoming event. An event manager reviews your application and you are told the decision through your preferred channel."
+               styleClass="caption" wrapText="true"/>
+    </VBox>
+
+    <!-- ===== Stats ===== -->
+    <HBox spacing="24">
+        <VBox styleClass="stat-card, gold, event-stat" HBox.hgrow="ALWAYS">
+            <Label text="OPEN EVENTS" styleClass="stat-label"/>
+            <Label fx:id="openLabel" text="0" styleClass="stat-value"/>
+            <Label text="You can apply to these" styleClass="caption"/>
+        </VBox>
+        <VBox styleClass="stat-card, event-stat" HBox.hgrow="ALWAYS">
+            <Label text="MY APPLICATIONS" styleClass="stat-label"/>
+            <Label fx:id="appliedLabel" text="0" styleClass="stat-value"/>
+            <Label text="Waiting for review or decided" styleClass="caption"/>
+        </VBox>
+        <VBox styleClass="stat-card, event-stat" HBox.hgrow="ALWAYS">
+            <Label text="APPROVED" styleClass="stat-label"/>
+            <Label fx:id="approvedLabel" text="0" styleClass="stat-value"/>
+            <Label text="You receive these events' updates" styleClass="caption"/>
+        </VBox>
+    </HBox>
+
+    <!-- ===== Event list ===== -->
+    <VBox styleClass="card">
+        <Label text="Upcoming events" styleClass="card-title"/>
+        <VBox fx:id="eventList" spacing="10"/>
+        <VBox fx:id="emptyState" styleClass="empty-state">
+            <FontIcon iconLiteral="mdi2c-calendar-blank-outline" iconSize="40"/>
+            <Label text="There are no upcoming events right now. You will be told as soon as a new one is created."
+                   styleClass="caption" wrapText="true"/>
+        </VBox>
+    </VBox>
+</VBox>
