@@ -81,10 +81,15 @@
                                 </VBox>
 
                                 <VBox spacing="4" GridPane.columnIndex="3" GridPane.rowIndex="0">
-                                    <Label text="Quantity" styleClass="field-label"/>
+                                    <Label text="Units" styleClass="field-label"/>
                                     <Spinner fx:id="clothingQuantitySpinner" editable="true" maxWidth="Infinity"/>
                                 </VBox>
                             </GridPane>
+
+                            <VBox spacing="4">
+                                <Label text="Item Description (optional — helps beneficiary manager)" styleClass="field-label"/>
+                                <TextField fx:id="clothingDescField" promptText="e.g. Blue cotton hoodie, gently used, or sneakers EU 42"/>
+                            </VBox>
 
                             <HBox alignment="CENTER_RIGHT">
                                 <Button fx:id="addClothingBtn" text="+ Add Clothing Item" onAction="#onAddClothingItem" styleClass="btn-secondary">
@@ -110,15 +115,20 @@
                                 </VBox>
 
                                 <VBox spacing="4" GridPane.columnIndex="1" GridPane.rowIndex="0">
-                                    <Label text="Quantity" styleClass="field-label"/>
+                                    <Label text="Units" styleClass="field-label"/>
                                     <Spinner fx:id="foodQuantitySpinner" editable="true" maxWidth="Infinity"/>
                                 </VBox>
 
                                 <VBox spacing="4" alignment="CENTER_LEFT" GridPane.columnIndex="2" GridPane.rowIndex="0">
-                                    <Label text="Perishable?" styleClass="field-label"/>
-                                    <CheckBox fx:id="foodPerishableCheck" text="Refrigerated"/>
+                                    <Label text="Storage" styleClass="field-label"/>
+                                    <Label fx:id="foodStorageBadge" text="Shelf-stable" styleClass="badge, badge-neutral"/>
                                 </VBox>
                             </GridPane>
+
+                            <VBox spacing="4">
+                                <Label text="Item Description (optional — brand, expiry date, notes)" styleClass="field-label"/>
+                                <TextField fx:id="foodDescField" promptText="e.g. Sunflower cooking oil, expires Nov 2027"/>
+                            </VBox>
 
                             <HBox alignment="CENTER_RIGHT">
                                 <Button fx:id="addFoodBtn" text="+ Add Food Item" onAction="#onAddFoodItem" styleClass="btn-secondary">

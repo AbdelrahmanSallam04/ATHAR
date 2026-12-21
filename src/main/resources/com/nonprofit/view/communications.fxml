@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.nonprofit.controller.CommunicationsController"
+      stylesheets="@../css/communications.css"
+      spacing="24">
+
+    <!-- ===== Shown when nobody is logged in ===== -->
+    <VBox fx:id="signedOutBox" styleClass="card, empty-state" visible="false" managed="false">
+        <FontIcon iconLiteral="mdi2l-lock-outline" iconSize="44"/>
+        <Label text="Sign in to see your messages" styleClass="h3"/>
+        <Label text="Your communication preference and the messages ATHAR sent you appear here after you log in."
+               styleClass="caption"/>
+    </VBox>
+
+    <VBox fx:id="pageContent" spacing="24">
+
+        <!-- ===== Preference (Strategy) ===== -->
+        <VBox styleClass="card">
+            <Label text="How we contact you" styleClass="card-title"/>
+            <Label text="Choose the channel ATHAR uses for receipts, updates and event announcements."
+                   styleClass="caption" wrapText="true"/>
+            <HBox fx:id="channelOptions" spacing="16" fillHeight="false"/>
+            <HBox spacing="12" alignment="CENTER_LEFT">
+                <Label fx:id="destinationLabel" styleClass="contact-line">
+                    <graphic><FontIcon iconLiteral="mdi2s-send-outline" iconSize="16"/></graphic>
+                </Label>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button fx:id="savePreferenceButton" text="Save preference" styleClass="btn-primary"
+                        onAction="#onSavePreference" disable="true"/>
+            </HBox>
+        </VBox>
+
+        <!-- ===== Announcement (admins and event managers only) ===== -->
+        <VBox fx:id="announcementCard" styleClass="card" visible="false" managed="false">
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <Label text="Send an announcement" styleClass="card-title"/>
+                <Label text="Staff only" styleClass="badge, badge-gold"/>
+            </HBox>
+            <Label text="One message to all volunteers and donors. Each person receives it through their own preferred channel."
+                   styleClass="caption" wrapText="true"/>
+            <TextArea fx:id="announcementField" prefRowCount="3" wrapText="true"
+                      promptText="e.g. Charity bazaar this Friday at 10 AM at the main office."/>
+            <HBox spacing="12" alignment="CENTER_LEFT">
+                <Label fx:id="announcementCount" styleClass="caption"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button fx:id="sendAnnouncementButton" text="Send to volunteers &amp; donors" styleClass="btn-primary"
+                        onAction="#onSendAnnouncement" disable="true">
+                    <graphic><FontIcon iconLiteral="mdi2b-bullhorn-outline" iconSize="16"/></graphic>
+                </Button>
+            </HBox>
+        </VBox>
+
+        <!-- ===== Inbox ===== -->
+        <VBox styleClass="card">
+            <HBox alignment="CENTER_LEFT" spacing="12">
+                <Label text="Messages you received" styleClass="card-title"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label text="Show" styleClass="field-label"/>
+                <ComboBox fx:id="inboxFilter" prefWidth="170"/>
+            </HBox>
+            <VBox fx:id="messageList" spacing="8"/>
+            <VBox fx:id="emptyInbox" styleClass="empty-state">
+                <FontIcon iconLiteral="mdi2e-email-open-outline" iconSize="40"/>
+                <Label fx:id="emptyInboxLabel" text="Loading your messages…" styleClass="caption"/>
+            </VBox>
+        </VBox>
+    </VBox>
+</VBox>

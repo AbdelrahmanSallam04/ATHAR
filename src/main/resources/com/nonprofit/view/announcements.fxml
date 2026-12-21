@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.nonprofit.controller.AnnouncementsController"
+      stylesheets="@../css/events.css"
+      spacing="24">
+
+    <!-- ===== New post ===== -->
+    <VBox styleClass="card">
+        <Label text="New post" styleClass="card-title"/>
+        <Label text="Each person receives it through their own preferred channel (email, SMS or social media). Managers do not receive posts."
+               styleClass="caption" wrapText="true"/>
+
+        <VBox spacing="6">
+            <Label text="Send to" styleClass="field-label"/>
+            <HBox fx:id="audienceOptions" spacing="10"/>
+        </VBox>
+
+        <TextArea fx:id="postField" prefRowCount="4" wrapText="true"
+                  promptText="Write your announcement…"/>
+        <HBox spacing="12" alignment="CENTER_LEFT">
+            <Label fx:id="postCount" styleClass="caption"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="clearButton" text="Clear" styleClass="btn-ghost" onAction="#onClear" disable="true"/>
+            <Button fx:id="postButton" text="Post" styleClass="btn-primary" onAction="#onPost" disable="true">
+                <graphic><FontIcon iconLiteral="mdi2b-bullhorn-outline" iconSize="16"/></graphic>
+            </Button>
+        </HBox>
+    </VBox>
+
+    <!-- ===== Sent announcements ===== -->
+    <VBox styleClass="card">
+        <Label text="Sent announcements" styleClass="card-title"/>
+        <Label text="Everything sent to your audience, newest first."
+               styleClass="caption" wrapText="true"/>
+        <VBox fx:id="postList" spacing="8"/>
+        <VBox fx:id="emptyState" styleClass="empty-state">
+            <FontIcon iconLiteral="mdi2b-bullhorn-outline" iconSize="40"/>
+            <Label fx:id="emptyLabel" text="Loading announcements…" styleClass="caption"/>
+        </VBox>
+    </VBox>
+</VBox>

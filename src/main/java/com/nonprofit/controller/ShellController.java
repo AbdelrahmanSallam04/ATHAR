@@ -1,10 +1,13 @@
 package com.nonprofit.controller;
 
-import com.nonprofit.model.Donor;
+import com.nonprofit.model.User;
 import com.nonprofit.util.UserSession;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Toggle;
 import javafx.scene.control.ToggleButton;
@@ -13,6 +16,7 @@ import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Rectangle;
+import javafx.stage.Stage;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.io.IOException;
@@ -31,11 +35,22 @@ public class ShellController {
     private static final Map<String, String> SCREENS = Map.of(
             "dashboard", "/com/nonprofit/view/dashboard.fxml",
             "donations", "/com/nonprofit/view/donation-types.fxml",
+            "beneficiary-portal", "/com/nonprofit/view/beneficiary-portal.fxml",
+            "beneficiary-management", "/com/nonprofit/view/beneficiary-management.fxml",
+            "communications", "/com/nonprofit/view/communications.fxml",
+            "events", "/com/nonprofit/view/events.fxml",
+            "announcements", "/com/nonprofit/view/announcements.fxml",
             "profile", "/com/nonprofit/view/profile.fxml");
 
     @FXML private ToggleGroup navGroup;
     @FXML private ToggleButton dashboardNav;
     @FXML private ToggleButton donationsNav;
+    @FXML private ToggleButton beneficiaryPortalNav;
+    @FXML private ToggleButton beneficiaryMgmtNav;
+    @FXML private ToggleButton communicationsNav;
+    @FXML private ToggleButton eventsNav;
+    @FXML private ToggleButton announcementsNav;
+    @FXML private ToggleButton profileNav;
     @FXML private Label pageTitle;
     @FXML private VBox contentArea;
     @FXML private ImageView logoImage;
@@ -47,11 +62,13 @@ public class ShellController {
     @FXML private Label sidebarUserName;
     @FXML private Label sidebarUserRole;
     @FXML private Label topbarAvatar;
+    @FXML private Button logoutButton;
 
     @FXML
     private void initialize() {
         loadLogo();
         populateUserInfo();
+        configureNavigationForRole();
 
         navGroup.selectedToggleProperty().addListener((obs, oldToggle, newToggle) -> {
             if (newToggle == null) {
@@ -74,20 +91,72 @@ public class ShellController {
         }
     }
 
-    /** Re-reads the logged-in donor, e.g. after the profile was edited. */
+    /** Re-reads the logged-in user, e.g. after the profile was edited. */
     public void refreshUserInfo() {
         populateUserInfo();
     }
 
+    /** Clears the active user session and returns to the Login / Signup screen. */
+    @FXML
+    private void onLogout() {
+        UserSession.clear();
+        try {
+            Parent loginRoot = FXMLLoader.load(getClass().getResource("/com/nonprofit/view/login.fxml"));
+            Scene scene = logoutButton.getScene();
+            if (scene != null) {
+                scene.setRoot(loginRoot);
+                if (scene.getWindow() instanceof Stage stage) {
+                    stage.setTitle("ATHAR – Sign In");
+                    stage.setMinWidth(440);
+                    stage.setMinHeight(600);
+                    stage.setWidth(520);
+                    stage.setHeight(780);
+                    stage.centerOnScreen();
+                }
+            }
+        } catch (IOException e) {
+            e.printStackTrace();
+            contentArea.getChildren().setAll(new Label("Could not return to sign-in screen: " + e.getMessage()));
+        }
+    }
+
+    private void configureNavigationForRole() {
+        User user = UserSession.getCurrentUser();
+        String role = user != null && user.getRole() != null ? user.getRole().toUpperCase() : "DONOR";
+
+        boolean isDonor = "DONOR".equals(role);
+        boolean isBeneficiary = "BENEFICIARY".equals(role);
+        boolean isBeneficiaryManager = "BENEFICIARY_MANAGER".equals(role);
+        boolean isEventManager = "EVENT_MANAGER".equals(role);
+
+        setNavVisible(donationsNav, isDonor);
+        setNavVisible(beneficiaryPortalNav, isBeneficiary);
+        setNavVisible(beneficiaryMgmtNav, isBeneficiaryManager);
+        // Only volunteers, donors and beneficiaries receive communications (admins post from there)
+        setNavVisible(communicationsNav,
+                isDonor || isBeneficiary || "VOLUNTEER".equals(role) || "ADMIN".equals(role));
+        setNavVisible(eventsNav, isEventManager);
+        // Managers post announcements to their audience: volunteers/donors or beneficiaries
+        setNavVisible(announcementsNav, isEventManager || isBeneficiaryManager);
+        setNavVisible(profileNav, isDonor);
+    }
+
+    private static void setNavVisible(ToggleButton button, boolean visible) {
+        if (button != null) {
+            button.setVisible(visible);
+            button.setManaged(visible);
+        }
+    }
+
     /**
-     * Fills the sidebar / topbar with the name of the currently logged-in donor.
+     * Fills the sidebar / topbar with the name of the currently logged-in user.
      */
     private void populateUserInfo() {
-        Donor donor = UserSession.getCurrentDonor();
-        if (donor != null) {
-            String name = donor.getName() != null ? donor.getName() : "User";
+        User user = UserSession.getCurrentUser();
+        if (user != null) {
+            String name = user.getName() != null ? user.getName() : "User";
             String initial = name.isBlank() ? "?" : String.valueOf(name.charAt(0)).toUpperCase();
-            String role = donor.getRole() != null ? capitalize(donor.getRole().toLowerCase()) : "Donor";
+            String role = user.getRole() != null ? formatRole(user.getRole()) : "User";
 
             sidebarUserName.setText(name);
             sidebarUserRole.setText(role);
@@ -99,6 +168,16 @@ public class ShellController {
             avatarLabel.setText("?");
             topbarAvatar.setText("?");
         }
+    }
+
+    private static String formatRole(String rawRole) {
+        String[] parts = rawRole.toLowerCase().split("_");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < parts.length; i++) {
+            if (i > 0) sb.append(" ");
+            sb.append(capitalize(parts[i]));
+        }
+        return sb.toString();
     }
 
     private void showScreen(Toggle toggle) {

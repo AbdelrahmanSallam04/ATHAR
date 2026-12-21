@@ -64,7 +64,12 @@
         <VBox fx:id="signupPane" spacing="16" styleClass="card" visible="false" managed="false">
 
             <Label text="Create your account" styleClass="h3"/>
-            <Label text="Register as a donor to start making a difference." styleClass="caption" wrapText="true"/>
+            <Label text="Choose your role and enter your details to get started." styleClass="caption" wrapText="true"/>
+
+            <VBox spacing="6">
+                <Label text="Account role *" styleClass="field-label"/>
+                <ComboBox fx:id="signupRoleCombo" maxWidth="Infinity"/>
+            </VBox>
 
             <VBox spacing="6">
                 <Label text="Full name *" styleClass="field-label"/>

@@ -1,6 +1,9 @@
 package com.nonprofit.repository;
 
+import com.nonprofit.pattern.template.donation.ClothesDonation;
+import com.nonprofit.pattern.template.donation.FoodDonation;
 import com.nonprofit.model.*;
+import com.nonprofit.model.enums.*;
 import com.nonprofit.util.HibernateUtil;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
@@ -90,7 +93,10 @@ public class InKindDonationRepository {
 
         } catch (Exception e) {
             if (tx != null && tx.isActive()) {
-                tx.rollback();
+                try {
+                    tx.rollback();
+                } catch (Exception ignored) {
+                }
             }
             throw new RuntimeException("Could not complete donation persistence: " + e.getMessage(), e);
         }

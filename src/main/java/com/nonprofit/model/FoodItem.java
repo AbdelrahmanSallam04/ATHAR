@@ -1,7 +1,15 @@
 package com.nonprofit.model;
 
+import com.nonprofit.model.enums.FoodType;
+import com.nonprofit.model.enums.ItemStatus;
+import com.nonprofit.pattern.template.donation.FoodDonation;
 import jakarta.persistence.*;
 
+/**
+ * Represents a single standard-unit food item donated to the organization.
+ * Pure donation item entity: stores no reference to any Need.
+ * Lifecycle: STILL_PENDING -> AVAILABLE -> GIVEN_AWAY.
+ */
 @Entity
 @Table(name = "food_item")
 public class FoodItem {
@@ -15,26 +23,49 @@ public class FoodItem {
     @JoinColumn(name = "donation_id", nullable = false)
     private FoodDonation donation;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "food_type", nullable = false)
-    private String foodType;
+    private FoodType foodType;
 
-    @Column(name = "quantity", nullable = false)
-    private int quantity = 1;
+    @Column(name = "description")
+    private String description;
 
-    @Column(name = "is_perishable")
-    private boolean perishable = false;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "item_status", nullable = false)
+    private ItemStatus status = ItemStatus.STILL_PENDING;
 
     public FoodItem() {
     }
 
-    public FoodItem(String foodType, int quantity, boolean perishable) {
+    public FoodItem(FoodType foodType, String description) {
         this.foodType = foodType;
-        this.quantity = quantity;
-        this.perishable = perishable;
+        this.description = description != null ? description.trim() : "";
+        this.status = ItemStatus.STILL_PENDING;
     }
 
-    public String getDescription() {
-        return quantity + "x " + foodType + (perishable ? " (Refrigerated)" : "");
+    /** Derived directly from {@link FoodType#isPerishable()}. */
+    public boolean isPerishable() {
+        return foodType != null && foodType.isPerishable();
+    }
+
+    public boolean isAvailable() {
+        return status == ItemStatus.AVAILABLE;
+    }
+
+    /** Marks this item as physically received and ready for allocation (or restores it on undo). */
+    public void markAvailable() {
+        this.status = ItemStatus.AVAILABLE;
+    }
+
+    /** Marks this item as given away to fulfill a beneficiary need. */
+    public void markGivenAway() {
+        this.status = ItemStatus.GIVEN_AWAY;
+    }
+
+    public String getSummary() {
+        String base = foodType != null ? foodType.getLabel() : "Food";
+        String note = (description != null && !description.isBlank()) ? " — " + description : "";
+        return base + note + (isPerishable() ? " [Refrigerated]" : "");
     }
 
     public Long getId() {
@@ -49,27 +80,32 @@ public class FoodItem {
         this.donation = donation;
     }
 
-    public String getFoodType() {
+    public FoodType getFoodType() {
         return foodType;
     }
 
-    public void setFoodType(String foodType) {
+    public void setFoodType(FoodType foodType) {
         this.foodType = foodType;
     }
 
-    public int getQuantity() {
-        return quantity;
+    public String getDescription() {
+        return description;
     }
 
-    public void setQuantity(int quantity) {
-        this.quantity = quantity;
+    public void setDescription(String description) {
+        this.description = description;
     }
 
-    public boolean isPerishable() {
-        return perishable;
+    public ItemStatus getStatus() {
+        return status;
     }
 
-    public void setPerishable(boolean perishable) {
-        this.perishable = perishable;
+    public void setStatus(ItemStatus status) {
+        this.status = status;
+    }
+
+    @Override
+    public String toString() {
+        return (id != null ? "#" + id + " " : "") + getSummary();
     }
 }

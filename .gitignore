@@ -42,3 +42,13 @@ build/
 
 ### Mac OS ###
 .DS_Store
+
+### AI & Code Analysis Tools ###
+graphify-out/
+.agents/
+.codelens/
+.claude/
+
+### Local Documents ###
+Major Task SP 2025.docx
+

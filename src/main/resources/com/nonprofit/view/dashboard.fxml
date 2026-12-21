@@ -18,22 +18,23 @@
     <!-- ===== Shortcut cards ===== -->
     <HBox spacing="24" alignment="TOP_LEFT">
 
-        <!-- Make a donation -->
+        <!-- Primary role card -->
         <VBox styleClass="card, action-card, action-card-featured" HBox.hgrow="ALWAYS">
             <StackPane styleClass="action-icon">
-                <FontIcon iconLiteral="mdi2h-hand-heart-outline" iconSize="30"/>
+                <FontIcon fx:id="primaryCardIcon" iconLiteral="mdi2h-hand-heart-outline" iconSize="30"/>
             </StackPane>
-            <Label text="Make a Donation" styleClass="h3"/>
-            <Label text="Give money or in-kind goods such as food and clothes to families in need."
+            <Label fx:id="primaryCardTitle" text="Make a Donation" styleClass="h3"/>
+            <Label fx:id="primaryCardDesc"
+                   text="Give money or in-kind goods such as food and clothes to families in need."
                    styleClass="caption" wrapText="true"/>
             <Region VBox.vgrow="ALWAYS"/>
-            <Button text="Donate now" styleClass="btn-accent" maxWidth="Infinity" onAction="#onMakeDonation">
+            <Button fx:id="primaryCardBtn" text="Donate now" styleClass="btn-accent" maxWidth="Infinity" onAction="#onPrimaryAction">
                 <graphic><FontIcon iconLiteral="mdi2a-arrow-right" iconSize="18"/></graphic>
             </Button>
         </VBox>
 
-        <!-- My profile -->
-        <VBox styleClass="card, action-card" HBox.hgrow="ALWAYS">
+        <!-- My profile (Donor only) -->
+        <VBox fx:id="profileCard" styleClass="card, action-card" HBox.hgrow="ALWAYS">
             <StackPane styleClass="action-icon">
                 <FontIcon iconLiteral="mdi2a-account-circle-outline" iconSize="30"/>
             </StackPane>
@@ -46,8 +47,24 @@
             </Button>
         </VBox>
 
-        <!-- Communications -->
-        <VBox styleClass="card, action-card" HBox.hgrow="ALWAYS">
+        <!-- Announcements (event managers and beneficiary managers only) -->
+        <VBox fx:id="announcementsCard" styleClass="card, action-card" HBox.hgrow="ALWAYS"
+              visible="false" managed="false">
+            <StackPane styleClass="action-icon">
+                <FontIcon iconLiteral="mdi2b-bullhorn-outline" iconSize="30"/>
+            </StackPane>
+            <Label text="Announce a Post" styleClass="h3"/>
+            <Label fx:id="announcementsCardDesc"
+                   text="Write a post and send it to your audience through their preferred channel."
+                   styleClass="caption" wrapText="true"/>
+            <Region VBox.vgrow="ALWAYS"/>
+            <Button text="Write a post" styleClass="btn-secondary" maxWidth="Infinity" onAction="#onOpenAnnouncements">
+                <graphic><FontIcon iconLiteral="mdi2a-arrow-right" iconSize="18"/></graphic>
+            </Button>
+        </VBox>
+
+        <!-- Communications (volunteers, donors and beneficiaries) -->
+        <VBox fx:id="communicationsCard" styleClass="card, action-card" HBox.hgrow="ALWAYS">
             <StackPane styleClass="action-icon">
                 <FontIcon iconLiteral="mdi2m-message-text-outline" iconSize="30"/>
             </StackPane>

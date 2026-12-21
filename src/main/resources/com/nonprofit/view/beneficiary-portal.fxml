@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.nonprofit.controller.BeneficiaryPortalController"
+      spacing="20">
+
+    <!-- Header -->
+    <HBox alignment="CENTER_LEFT" spacing="12">
+        <VBox spacing="4" HBox.hgrow="ALWAYS">
+            <Label text="My Needs &amp; Assistance" styleClass="h2"/>
+            <Label text="Request financial, food, or clothing assistance using standardized items and track what you have received."
+                   styleClass="caption"/>
+        </VBox>
+        <Button text="Refresh" styleClass="btn-secondary" onAction="#onRefresh">
+            <graphic><FontIcon iconLiteral="mdi2r-refresh" iconSize="16"/></graphic>
+        </Button>
+    </HBox>
+
+    <!-- Stat Cards -->
+    <HBox spacing="16">
+        <VBox styleClass="stat-card, gold" HBox.hgrow="ALWAYS">
+            <Label text="TOTAL NEEDS" styleClass="stat-label"/>
+            <Label fx:id="totalNeedsLabel" text="0" styleClass="stat-value"/>
+        </VBox>
+        <VBox styleClass="stat-card" HBox.hgrow="ALWAYS">
+            <Label text="PENDING / APPROVED" styleClass="stat-label"/>
+            <Label fx:id="openNeedsLabel" text="0" styleClass="stat-value"/>
+        </VBox>
+        <VBox styleClass="stat-card" HBox.hgrow="ALWAYS">
+            <Label text="COVERED NEEDS" styleClass="stat-label"/>
+            <Label fx:id="coveredNeedsLabel" text="0" styleClass="stat-value"/>
+        </VBox>
+    </HBox>
+
+    <!-- Structured Request a Need Form (Strict 3 Categories matching Donation enums) -->
+    <VBox styleClass="card" spacing="14">
+        <Label text="Request a New Need" styleClass="card-title"/>
+
+        <HBox spacing="14" alignment="BOTTOM_LEFT">
+            <VBox spacing="6" prefWidth="170">
+                <Label text="Category *" styleClass="field-label"/>
+                <ComboBox fx:id="needCategoryCombo" maxWidth="Infinity"/>
+            </VBox>
+
+            <!-- FinancialNeed fields -->
+            <HBox fx:id="financialNeedBox" spacing="14" HBox.hgrow="ALWAYS">
+                <VBox spacing="6" prefWidth="160">
+                    <Label text="Amount (EGP) *" styleClass="field-label"/>
+                    <TextField fx:id="financialAmountField" promptText="e.g. 500"/>
+                </VBox>
+                <VBox spacing="6" HBox.hgrow="ALWAYS">
+                    <Label text="Notes (optional)" styleClass="field-label"/>
+                    <TextField fx:id="financialNoteField" promptText="e.g. Monthly rent assistance"/>
+                </VBox>
+            </HBox>
+
+            <!-- FoodNeed fields -->
+            <HBox fx:id="foodNeedBox" spacing="14" HBox.hgrow="ALWAYS" visible="false" managed="false">
+                <VBox spacing="6" prefWidth="230">
+                    <Label text="Food Item &amp; Unit *" styleClass="field-label"/>
+                    <ComboBox fx:id="foodTypeCombo" maxWidth="Infinity"/>
+                </VBox>
+                <VBox spacing="6" prefWidth="100">
+                    <Label text="Units *" styleClass="field-label"/>
+                    <Spinner fx:id="foodUnitsSpinner" editable="true" maxWidth="Infinity"/>
+                </VBox>
+                <VBox spacing="6" HBox.hgrow="ALWAYS">
+                    <Label text="Notes (optional)" styleClass="field-label"/>
+                    <TextField fx:id="foodNoteField" promptText="e.g. For family of 4"/>
+                </VBox>
+            </HBox>
+
+            <!-- ClothingNeed fields -->
+            <HBox fx:id="clothingNeedBox" spacing="10" HBox.hgrow="ALWAYS" visible="false" managed="false">
+                <VBox spacing="6" prefWidth="135">
+                    <Label text="Item *" styleClass="field-label"/>
+                    <ComboBox fx:id="clothingCatCombo" maxWidth="Infinity"/>
+                </VBox>
+                <VBox spacing="6" prefWidth="115">
+                    <Label text="Gender *" styleClass="field-label"/>
+                    <ComboBox fx:id="clothingGenderCombo" maxWidth="Infinity"/>
+                </VBox>
+                <VBox spacing="6" prefWidth="100">
+                    <Label text="Size *" styleClass="field-label"/>
+                    <ComboBox fx:id="clothingSizeCombo" maxWidth="Infinity"/>
+                </VBox>
+                <VBox spacing="6" prefWidth="85">
+                    <Label text="Units *" styleClass="field-label"/>
+                    <Spinner fx:id="clothingUnitsSpinner" editable="true" maxWidth="Infinity"/>
+                </VBox>
+                <VBox spacing="6" HBox.hgrow="ALWAYS">
+                    <Label text="Notes (optional)" styleClass="field-label"/>
+                    <TextField fx:id="clothingNoteField" promptText="e.g. Winter jacket / EU 42"/>
+                </VBox>
+            </HBox>
+
+            <Button fx:id="submitNeedBtn" text="Submit Request" styleClass="btn-accent" onAction="#onSubmitNeed">
+                <graphic><FontIcon iconLiteral="mdi2p-plus-circle-outline" iconSize="16"/></graphic>
+            </Button>
+        </HBox>
+
+        <Label fx:id="needFormError" styleClass="error-text" wrapText="true"/>
+    </VBox>
+
+    <!-- Requested Needs Table -->
+    <VBox styleClass="card" spacing="12">
+        <Label text="My Requested Needs" styleClass="card-title"/>
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <TextField fx:id="needSearchField" promptText="Search your requests by item, category, notes, or status..."
+                       HBox.hgrow="ALWAYS" onAction="#onSearchNeeds"/>
+            <ComboBox fx:id="needStatusFilter" prefWidth="135"/>
+            <Button text="Search" styleClass="btn-secondary" onAction="#onSearchNeeds">
+                <graphic><FontIcon iconLiteral="mdi2m-magnify" iconSize="16"/></graphic>
+            </Button>
+            <Button text="Clear" styleClass="btn-ghost" onAction="#onClearNeedSearch">
+                <graphic><FontIcon iconLiteral="mdi2c-close" iconSize="15"/></graphic>
+            </Button>
+        </HBox>
+        <TableView fx:id="needsTable" prefHeight="240">
+            <columns>
+                <TableColumn fx:id="needCatCol" text="Category" prefWidth="110"/>
+                <TableColumn fx:id="needDescCol" text="Requested Item / Details" prefWidth="340"/>
+                <TableColumn fx:id="needStatusCol" text="Status" prefWidth="130"/>
+                <TableColumn fx:id="needFulfillmentCol" text="Allocated Aid" prefWidth="260"/>
+            </columns>
+            <placeholder>
+                <Label text="You have not submitted any needs yet." styleClass="muted"/>
+            </placeholder>
+        </TableView>
+    </VBox>
+
+    <!-- Received Aid Table (directly from fulfilled Needs) -->
+    <VBox styleClass="card" spacing="12">
+        <Label text="Received Aid &amp; Items" styleClass="card-title"/>
+        <TableView fx:id="receivedTable" prefHeight="210">
+            <columns>
+                <TableColumn fx:id="recCatCol" text="Category" prefWidth="120"/>
+                <TableColumn fx:id="recDetailsCol" text="Items / Funds Received" prefWidth="520"/>
+                <TableColumn fx:id="recDateCol" text="Date Received" prefWidth="180"/>
+            </columns>
+            <placeholder>
+                <Label text="No aid has been allocated to you yet." styleClass="muted"/>
+            </placeholder>
+        </TableView>
+    </VBox>
+
+</VBox>

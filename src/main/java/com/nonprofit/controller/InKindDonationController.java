@@ -1,7 +1,9 @@
 package com.nonprofit.controller;
 
 import com.nonprofit.model.*;
+import com.nonprofit.model.enums.*;
 import com.nonprofit.service.InKindDonationService;
+import com.nonprofit.view.ReceiptDialog;
 import com.nonprofit.view.Toast;
 import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.property.SimpleStringProperty;
@@ -46,13 +48,15 @@ public class InKindDonationController {
     @FXML
     private VBox clothesInputBox;
     @FXML
-    private ComboBox<String> clothingTypeCombo;
+    private ComboBox<ClothingCategory> clothingTypeCombo;
     @FXML
-    private ComboBox<String> clothingGenderCombo;
+    private ComboBox<GenderCategory> clothingGenderCombo;
     @FXML
-    private ComboBox<String> clothingSizeCombo;
+    private ComboBox<ClothingSize> clothingSizeCombo;
     @FXML
     private Spinner<Integer> clothingQuantitySpinner;
+    @FXML
+    private TextField clothingDescField;
     @FXML
     private Button addClothingBtn;
 
@@ -60,11 +64,13 @@ public class InKindDonationController {
     @FXML
     private VBox foodInputBox;
     @FXML
-    private ComboBox<String> foodTypeCombo;
+    private ComboBox<FoodType> foodTypeCombo;
     @FXML
     private Spinner<Integer> foodQuantitySpinner;
     @FXML
-    private CheckBox foodPerishableCheck;
+    private Label foodStorageBadge;
+    @FXML
+    private TextField foodDescField;
     @FXML
     private Button addFoodBtn;
 
@@ -220,38 +226,24 @@ public class InKindDonationController {
     }
 
     private void setupInputData() {
-        // Clothes Combos
-        clothingTypeCombo.getItems().addAll(
-                "T-Shirt", "Shirt / Blouse", "Pants / Trousers", "Jacket / Coat",
-                "Dress / Abaya", "Sweater / Hoodie", "Shoes / Footwear",
-                "Baby & Kids Clothes", "Blanket / Winter Wear");
-        clothingTypeCombo.getSelectionModel().selectFirst();
+        // Clothes Combos (Enum-backed)
+        clothingTypeCombo.getItems().setAll(ClothingCategory.values());
+        clothingTypeCombo.setValue(ClothingCategory.T_SHIRT);
 
-        clothingGenderCombo.getItems().addAll("Men", "Women", "Kids", "Unisex");
-        clothingGenderCombo.getSelectionModel().select("Unisex");
+        clothingGenderCombo.getItems().setAll(GenderCategory.values());
+        clothingGenderCombo.setValue(GenderCategory.UNISEX);
 
-        clothingSizeCombo.getItems().addAll("S", "M", "L", "XL", "XXL", "Kids Size", "Free Size");
-        clothingSizeCombo.getSelectionModel().select("M");
+        clothingSizeCombo.getItems().setAll(ClothingSize.values());
+        clothingSizeCombo.setValue(ClothingSize.M);
 
         clothingQuantitySpinner.setValueFactory(
                 new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 100, 1));
 
-        // Food Combos (Package size baked in)
-        foodTypeCombo.getItems().addAll(
-                "Rice (1 kg bag)",
-                "Pasta (400g pack)",
-                "Cooking Oil (1L bottle)",
-                "Sugar (1 kg bag)",
-                "Flour (1 kg bag)",
-                "Canned Beans & Fava (Can)",
-                "Canned Tuna (Can)",
-                "Tomato Paste (Can / Jar)",
-                "Lentils & Legumes (500g bag)",
-                "Cooked Meals (Ready Meal Box)",
-                "Fresh Produce (Box / kg)",
-                "Baby Formula & Milk (Can / Pack)",
-                "Dates (Pack / Box)");
-        foodTypeCombo.getSelectionModel().selectFirst();
+        // Food Combos (Standardized FoodType enum — perishability derived from FoodType)
+        foodTypeCombo.getItems().setAll(FoodType.values());
+        foodTypeCombo.setValue(FoodType.OIL);
+        updateFoodStorageBadge(FoodType.OIL);
+        foodTypeCombo.valueProperty().addListener((obs, oldVal, newVal) -> updateFoodStorageBadge(newVal));
 
         foodQuantitySpinner.setValueFactory(
                 new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 500, 1));
@@ -372,18 +364,25 @@ public class InKindDonationController {
         itemInputError.setText("");
         tableError.setText("");
 
-        String type = clothingTypeCombo.getValue();
-        String gender = clothingGenderCombo.getValue();
-        String size = clothingSizeCombo.getValue();
-        int quantity = clothingQuantitySpinner.getValue();
+        ClothingCategory category = clothingTypeCombo.getValue();
+        GenderCategory gender = clothingGenderCombo.getValue();
+        ClothingSize size = clothingSizeCombo.getValue();
+        String note = clothingDescField.getText() != null ? clothingDescField.getText().trim() : "";
+        int count = clothingQuantitySpinner.getValue();
 
-        // Check if an identical clothing item already exists
+        if (category == null || gender == null || size == null) {
+            itemInputError.setText("Please select category, gender, and size.");
+            return;
+        }
+
+        // Merge identical rows in the batch table for display; expanded to individual rows on submit
         ItemEntry existingEntry = null;
         for (ItemEntry entry : currentItems) {
             if ("Clothes".equals(entry.getCategory()) && entry.getRawItem() instanceof ClothingItem existingItem) {
-                if (type.equalsIgnoreCase(existingItem.getClothingType())
-                        && gender.equalsIgnoreCase(existingItem.getGenderCategory())
-                        && size.equalsIgnoreCase(existingItem.getSize())) {
+                if (category == existingItem.getCategory()
+                        && gender == existingItem.getGender()
+                        && size == existingItem.getSize()
+                        && note.equalsIgnoreCase(existingItem.getDescription() != null ? existingItem.getDescription() : "")) {
                     existingEntry = entry;
                     break;
                 }
@@ -391,20 +390,30 @@ public class InKindDonationController {
         }
 
         if (existingEntry != null) {
-            ClothingItem existingItem = (ClothingItem) existingEntry.getRawItem();
-            int newTotal = existingItem.getQuantity() + quantity;
-            existingItem.setQuantity(newTotal);
+            int newTotal = existingEntry.getQuantity() + count;
             existingEntry.setQuantity(newTotal);
-            existingEntry.setDescription(existingItem.getDescription());
             itemsTable.refresh();
-            Toast.success(addClothingBtn, "Updated to " + existingItem.getDescription());
+            Toast.success(addClothingBtn, "Updated to " + newTotal + "x " + existingEntry.getDescription());
         } else {
-            ClothingItem item = new ClothingItem(type, gender, size, quantity);
-            currentItems.add(new ItemEntry("Clothes", item.getDescription(), quantity, item));
-            Toast.success(addClothingBtn, "Added " + item.getDescription());
+            ClothingItem template = new ClothingItem(category, gender, size, note);
+            currentItems.add(new ItemEntry("Clothes", template.getSummary(), count, template));
+            Toast.success(addClothingBtn, "Added " + count + "x " + template.getSummary());
         }
 
+        clothingDescField.clear();
         updateSummaryItems();
+    }
+
+    private void updateFoodStorageBadge(FoodType foodType) {
+        if (foodStorageBadge == null || foodType == null) return;
+        foodStorageBadge.getStyleClass().removeAll("badge-info", "badge-neutral");
+        if (foodType.isPerishable()) {
+            foodStorageBadge.setText("Refrigerated");
+            foodStorageBadge.getStyleClass().add("badge-info");
+        } else {
+            foodStorageBadge.setText("Shelf-stable");
+            foodStorageBadge.getStyleClass().add("badge-neutral");
+        }
     }
 
     @FXML
@@ -412,16 +421,21 @@ public class InKindDonationController {
         itemInputError.setText("");
         tableError.setText("");
 
-        String type = foodTypeCombo.getValue();
-        int quantity = foodQuantitySpinner.getValue();
-        boolean perishable = foodPerishableCheck.isSelected();
+        FoodType foodType = foodTypeCombo.getValue();
+        int count = foodQuantitySpinner.getValue();
+        String note = foodDescField.getText() != null ? foodDescField.getText().trim() : "";
 
-        // Check if an identical food item already exists
+        if (foodType == null) {
+            itemInputError.setText("Please select a food type.");
+            return;
+        }
+
+        // Merge identical rows in the batch table for display; expanded to individual rows on submit
         ItemEntry existingEntry = null;
         for (ItemEntry entry : currentItems) {
             if ("Food".equals(entry.getCategory()) && entry.getRawItem() instanceof FoodItem existingItem) {
-                if (type.equalsIgnoreCase(existingItem.getFoodType())
-                        && (perishable == existingItem.isPerishable())) {
+                if (foodType == existingItem.getFoodType()
+                        && note.equalsIgnoreCase(existingItem.getDescription() != null ? existingItem.getDescription() : "")) {
                     existingEntry = entry;
                     break;
                 }
@@ -429,19 +443,17 @@ public class InKindDonationController {
         }
 
         if (existingEntry != null) {
-            FoodItem existingItem = (FoodItem) existingEntry.getRawItem();
-            int newTotal = existingItem.getQuantity() + quantity;
-            existingItem.setQuantity(newTotal);
+            int newTotal = existingEntry.getQuantity() + count;
             existingEntry.setQuantity(newTotal);
-            existingEntry.setDescription(existingItem.getDescription());
             itemsTable.refresh();
-            Toast.success(addFoodBtn, "Updated to " + existingItem.getDescription());
+            Toast.success(addFoodBtn, "Updated to " + newTotal + "x " + existingEntry.getDescription());
         } else {
-            FoodItem item = new FoodItem(type, quantity, perishable);
-            currentItems.add(new ItemEntry("Food", item.getDescription(), quantity, item));
-            Toast.success(addFoodBtn, "Added " + item.getDescription());
+            FoodItem template = new FoodItem(foodType, note);
+            currentItems.add(new ItemEntry("Food", template.getSummary(), count, template));
+            Toast.success(addFoodBtn, "Added " + count + "x " + template.getSummary());
         }
 
+        foodDescField.clear();
         updateSummaryItems();
     }
 
@@ -490,14 +502,18 @@ public class InKindDonationController {
                 ? FulfillmentMethod.COURIER_PICKUP
                 : FulfillmentMethod.OFFICE_DROPOFF;
 
-        // Separate items by type
+        // Expand each batch entry into individual standard-unit FoodItem / ClothingItem rows
         List<ClothingItem> clothingList = new ArrayList<>();
         List<FoodItem> foodList = new ArrayList<>();
         for (ItemEntry entry : currentItems) {
-            if ("Clothes".equals(entry.getCategory())) {
-                clothingList.add((ClothingItem) entry.getRawItem());
-            } else if ("Food".equals(entry.getCategory())) {
-                foodList.add((FoodItem) entry.getRawItem());
+            if ("Clothes".equals(entry.getCategory()) && entry.getRawItem() instanceof ClothingItem tpl) {
+                for (int i = 0; i < entry.getQuantity(); i++) {
+                    clothingList.add(new ClothingItem(tpl.getCategory(), tpl.getGender(), tpl.getSize(), tpl.getDescription()));
+                }
+            } else if ("Food".equals(entry.getCategory()) && entry.getRawItem() instanceof FoodItem tpl) {
+                for (int i = 0; i < entry.getQuantity(); i++) {
+                    foodList.add(new FoodItem(tpl.getFoodType(), tpl.getDescription()));
+                }
             }
         }
 
@@ -517,7 +533,7 @@ public class InKindDonationController {
             Receipt receipt = task.getValue();
             receipt.printReceipt();
             Toast.success(submitButton, "Donation request recorded successfully!");
-            showConfirmationDialog(receipt);
+            ReceiptDialog.show(submitButton, receipt, "Your in-kind donation request has been recorded.", "Fulfillment method");
 
             // Clear data ONLY AFTER PROCEEDING!
             clearForm();
@@ -599,55 +615,13 @@ public class InKindDonationController {
         int totalCount = 0;
         for (ItemEntry entry : currentItems) {
             totalCount += entry.getQuantity();
-            Label itemLabel = new Label("• [" + entry.getCategory() + "] " + entry.getDescription());
+            Label itemLabel = new Label("• [" + entry.getCategory() + "] " + entry.getQuantity() + "x " + entry.getDescription());
             itemLabel.getStyleClass().add("body-text");
             itemLabel.setWrapText(true);
             summaryItemsBox.getChildren().add(itemLabel);
         }
 
         summaryTotalCount.setText(totalCount + " Items");
-    }
-
-    private void showConfirmationDialog(Receipt receipt) {
-        FontIcon icon = new FontIcon("mdi2c-check-circle");
-        icon.setIconSize(48);
-        icon.getStyleClass().add("success-icon");
-
-        Label title = new Label("Thank you, " + receipt.getUserName() + "!");
-        title.getStyleClass().add("h2");
-        Label subtitle = new Label("Your in-kind donation request has been recorded.");
-        subtitle.getStyleClass().add("caption");
-
-        GridPane grid = new GridPane();
-        grid.setHgap(20);
-        grid.setVgap(10);
-        addReceiptRow(grid, 0, "Receipt / Tracking ID", receipt.getReceiptId());
-        addReceiptRow(grid, 1, "Fulfillment Method", receipt.getPaymentMethod());
-        addReceiptRow(grid, 2, "Items Summary", receipt.getDescription());
-        if (!receipt.getDetails().isEmpty()) {
-            addReceiptRow(grid, 3, "Instructions", receipt.getDetails());
-        }
-        addReceiptRow(grid, 4, "Date & Time", receipt.getFormattedDate());
-
-        VBox content = new VBox(14, icon, title, subtitle, grid);
-        content.setStyle("-fx-padding: 20 28 12 28; -fx-pref-width: 540px;");
-
-        Dialog<Void> dialog = new Dialog<>();
-        dialog.initOwner(submitButton.getScene().getWindow());
-        dialog.setTitle("Donation Confirmation Voucher");
-        dialog.getDialogPane().getStylesheets().addAll(submitButton.getScene().getStylesheets());
-        dialog.getDialogPane().setContent(content);
-        dialog.getDialogPane().getButtonTypes().add(new ButtonType("Done", ButtonBar.ButtonData.OK_DONE));
-        dialog.showAndWait();
-    }
-
-    private static void addReceiptRow(GridPane grid, int row, String key, String value) {
-        Label keyLabel = new Label(key);
-        keyLabel.getStyleClass().add("summary-key");
-        Label valueLabel = new Label(value);
-        valueLabel.getStyleClass().add("summary-value");
-        valueLabel.setWrapText(true);
-        grid.addRow(row, keyLabel, valueLabel);
     }
 
     private void setBusy(boolean busy) {

@@ -1,7 +1,7 @@
 package com.nonprofit.service;
 
 import com.nonprofit.model.Address;
-import com.nonprofit.model.Donation;
+import com.nonprofit.pattern.template.donation.Donation;
 import com.nonprofit.model.Donor;
 import com.nonprofit.repository.DonationRepository;
 import com.nonprofit.repository.DonorRepository;
@@ -23,6 +23,7 @@ public class ProfileService {
     private final DonorRepository donorRepository;
     private final DonationRepository donationRepository;
     private final UserRepository userRepository;
+    private final CommunicationService communicationService = new CommunicationService();
 
     public ProfileService() {
         this(new DonorRepository(), new DonationRepository(), new UserRepository());
@@ -66,11 +67,12 @@ public class ProfileService {
     }
 
     /**
-     * Saves a new name and contact info for the donor.
+     * Saves a new name, contact info and communication preference for the donor.
+     * If the preference changed, a confirmation is sent through the newly chosen strategy.
      *
      * @throws IllegalArgumentException if a field is empty or the contact info belongs to another account
      */
-    public Donor updateProfile(Donor donor, String name, String contactInfo) {
+    public Donor updateProfile(Donor donor, String name, String contactInfo, String communicationPreference) {
         String newName = name == null ? "" : name.trim();
         String newContact = contactInfo == null ? "" : contactInfo.trim();
         if (newName.isEmpty()) {
@@ -85,8 +87,18 @@ public class ProfileService {
             }
         });
 
-        Donor updated = donorRepository.updateProfile(donor.getId(), newName, newContact);
+        String newPreference = communicationPreference == null
+                ? donor.getCommunicationPreference() : communicationPreference;
+        boolean preferenceChanged = !newPreference.equals(donor.getCommunicationPreference());
+
+        Donor updated = donorRepository.updateProfile(donor.getId(), newName, newContact, newPreference);
         UserSession.setCurrentDonor(updated);
+
+        if (preferenceChanged) {
+            // Strategy pattern in action: confirmed through whichever channel the user just picked
+            communicationService.notifyUser(updated, "You will now receive ATHAR updates by "
+                    + updated.getCommunicationStrategy().getChannelName() + ".");
+        }
         return updated;
     }
 

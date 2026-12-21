@@ -1,0 +1,88 @@
+/* =====================================================================
+   Event manager pages (events.fxml, announcements.fxml).
+   Uses the colour tokens defined in athar.css.
+   ===================================================================== */
+
+.event-stat {
+    -fx-pref-width: 100px; /* equal widths in the stats row */
+}
+
+.event-row {
+    -fx-background-color: -athar-surface-alt;
+    -fx-background-radius: 10px;
+    -fx-padding: 14px 16px;
+    -fx-spacing: 16px;
+    -fx-alignment: center-left;
+}
+.event-row.cancelled {
+    -fx-opacity: 0.65;
+}
+
+.event-date {
+    -fx-min-width: 64px;
+    -fx-max-width: 64px;
+    -fx-padding: 8px 0;
+    -fx-alignment: center;
+    -fx-background-color: -athar-surface;
+    -fx-border-color: -athar-border;
+    -fx-border-radius: 10px;
+    -fx-background-radius: 10px;
+}
+.event-date-month {
+    -fx-text-fill: -athar-gold-dark;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+.event-date-day {
+    -fx-text-fill: -athar-navy;
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+}
+
+.event-name {
+    -fx-text-fill: -athar-navy;
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+}
+
+.event-meta {
+    -fx-text-fill: -athar-muted;
+    -fx-graphic-text-gap: 6px;
+}
+.event-meta .ikonli-font-icon { -fx-icon-color: -athar-muted; }
+
+/* ---------- Announcements page ---------- */
+.audience-option {
+    -fx-background-color: -athar-surface;
+    -fx-border-color: -athar-border;
+    -fx-border-radius: 20px;
+    -fx-background-radius: 20px;
+    -fx-padding: 8px 16px;
+    -fx-text-fill: -athar-text;
+    -fx-graphic-text-gap: 8px;
+    -fx-cursor: hand;
+}
+.audience-option .ikonli-font-icon { -fx-icon-color: -athar-muted; }
+.audience-option:hover { -fx-border-color: -athar-gold; }
+.audience-option:selected {
+    -fx-background-color: -athar-navy;
+    -fx-border-color: -athar-navy;
+    -fx-text-fill: white;
+}
+.audience-option:selected .ikonli-font-icon { -fx-icon-color: white; }
+
+.post-row {
+    -fx-background-color: -athar-cream;
+    -fx-background-radius: 10px;
+    -fx-border-color: transparent transparent transparent -athar-gold;
+    -fx-border-width: 0 0 0 4px;
+    -fx-padding: 12px 16px;
+    -fx-spacing: 14px;
+    -fx-alignment: top-left;
+}
+.post-row .ikonli-font-icon { -fx-icon-color: -athar-gold-dark; }
+
+.post-text {
+    -fx-text-fill: -athar-text;
+    -fx-font-size: 14px;
+}
