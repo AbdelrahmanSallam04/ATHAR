@@ -19,14 +19,23 @@ public class EventRepository {
         return event;
     }
 
-    /** Saves changes to an event that is already in the database, e.g. a new status. */
-    public void update(Event event) {
-        inTransaction(session -> session.merge(event));
+    /**
+     * Saves the event's new status. Only the status column is written, so this never
+     * overwrites tickets, applications or tasks that other users added in the meantime.
+     */
+    public void updateStatus(Event event) {
+        inTransaction(session -> session.createNativeMutationQuery(
+                        "update event set status = :status where event_id = :id")
+                .setParameter("status", event.getStatus().name())
+                .setParameter("id", event.getEventId())
+                .executeUpdate());
     }
 
     /**
-     * All events, in no particular order (callers sort them), with their tickets and
-     * waiting list loaded so they can be used after the session closes.
+     * All events, in no particular order (callers sort them), with their tickets, waiting
+     * list, volunteer applications, tasks and certificates loaded so they can be used after
+     * the session closes. One query per collection (fetching several lists in one query
+     * is not allowed by Hibernate).
      */
     public List<Event> findAll() {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
@@ -34,10 +43,12 @@ public class EventRepository {
                     "select distinct e from Event e left join fetch e.tickets", Event.class).getResultList();
             if (!events.isEmpty()) {
                 // Second query fills the waiting lists of the same (already loaded) events
-                session.createQuery(
-                        "select distinct e from Event e left join fetch e.waitingList where e in :events", Event.class)
-                        .setParameter("events", events)
-                        .getResultList();
+                for (String collection : List.of("waitingList", "applications", "tasks", "certificates")) {
+                    session.createQuery("select distinct e from Event e left join fetch e." + collection
+                                    + " where e in :events", Event.class)
+                            .setParameter("events", events)
+                            .getResultList();
+                }
             }
             return events;
         }

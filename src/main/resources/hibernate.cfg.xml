@@ -52,6 +52,9 @@
         <mapping class="com.nonprofit.model.DonorTicket"/>
         <mapping class="com.nonprofit.model.BeneficiaryTicket"/>
         <mapping class="com.nonprofit.model.VolunteerTicket"/>
+        <mapping class="com.nonprofit.model.VolunteerApplication"/>
+        <mapping class="com.nonprofit.model.Task"/>
+        <mapping class="com.nonprofit.model.Certificate"/>
         <mapping class="com.nonprofit.model.BeneficiaryManager"/>
         <mapping class="com.nonprofit.model.Message"/>
     </session-factory>

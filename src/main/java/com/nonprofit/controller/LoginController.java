@@ -1,6 +1,5 @@
 package com.nonprofit.controller;
 
-import com.nonprofit.model.Donor;
 import com.nonprofit.model.User;
 import com.nonprofit.service.AuthService;
 import com.nonprofit.util.UserSession;
@@ -165,14 +164,6 @@ public class LoginController {
         signupButton.setDisable(true);
         signupButton.setText("Creating account…");
 
-<<<<<<< HEAD
-        Task<User> task = new Task<>() {
-            @Override
-            protected User call() {
-                // Register the new donor
-                authService.registerUser(name, contact, pass, "DONOR", null, null);
-                // Then authenticate to get the authenticated user
-=======
         String selectedRole = signupRoleCombo.getValue();
         String roleCode = switch (selectedRole != null ? selectedRole : "Donor") {
             case "Beneficiary" -> "BENEFICIARY";
@@ -186,7 +177,6 @@ public class LoginController {
             @Override
             protected User call() {
                 authService.registerUser(name, contact, pass, roleCode, null, null);
->>>>>>> e7499e014fd41cc165effda161729c1f565f2500
                 return authService.authenticate(contact, pass);
             }
         };
@@ -211,19 +201,7 @@ public class LoginController {
      * Stores the authenticated user in {@link UserSession} and opens the main shell.
      */
     private void storeSessionAndProceed(User user) {
-<<<<<<< HEAD
-        if (user instanceof Donor donor) {
-            UserSession.setCurrentDonor(donor);
-        } else {
-            Donor donor = new Donor(user.getName(), user.getContactInfo());
-            donor.setId(user.getId());
-            donor.setRole(user.getRole());
-            UserSession.setCurrentDonor(donor);
-        }
-
-=======
         UserSession.setCurrentUser(user);
->>>>>>> e7499e014fd41cc165effda161729c1f565f2500
         Platform.runLater(this::openShell);
     }
 

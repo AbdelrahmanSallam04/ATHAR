@@ -1,12 +1,17 @@
 package com.nonprofit.controller;
 
+import com.nonprofit.model.Certificate;
 import com.nonprofit.model.Event;
+import com.nonprofit.model.EventManager;
+import com.nonprofit.model.Volunteer;
+import com.nonprofit.model.VolunteerApplication;
 import com.nonprofit.model.enums.EventStatus;
 import com.nonprofit.pattern.factory.event.EventCreator;
 import com.nonprofit.pattern.factory.event.FundraiserCreator;
 import com.nonprofit.pattern.factory.event.OutreachProgramCreator;
 import com.nonprofit.pattern.factory.event.WorkshopCreator;
 import com.nonprofit.service.EventService;
+import com.nonprofit.util.UserSession;
 import com.nonprofit.view.Toast;
 import javafx.collections.FXCollections;
 import javafx.concurrent.Task;
@@ -56,8 +61,12 @@ public class EventsController {
     @FXML private VBox eventList;
     @FXML private VBox emptyState;
     @FXML private Label emptyLabel;
+    @FXML private Button undoButton;
 
     private final EventService eventService = new EventService();
+    // Client of the Command pattern: approve / reject / undo go through its CommandInvoker
+    private final EventManager manager =
+            UserSession.getCurrentUser() instanceof EventManager em ? em : null;
 
     /** Events last loaded from the database; the status filter only re-renders these. */
     private List<Event> loadedEvents = List.of();
@@ -68,6 +77,26 @@ public class EventsController {
         statusFilter.getSelectionModel().select(SHOW_ALL);
         statusFilter.valueProperty().addListener((obs, was, is) -> renderEvents());
         showEvents();
+    }
+
+    /** Enables the undo button only when there is a command to undo, and names it. */
+    private void refreshUndo() {
+        String last = manager == null ? null : eventService.getLastAction(manager);
+        undoButton.setDisable(last == null);
+        undoButton.setTooltip(new Tooltip(last == null ? "Nothing to undo" : "Undo: " + last));
+    }
+
+    @FXML
+    private void onUndo() {
+        if (manager == null) {
+            return;
+        }
+        undoButton.setDisable(true);
+        runInBackground(() -> eventService.undoLastAction(manager),
+                undone -> {
+                    showEvents();
+                    Toast.success(eventList, "Undone: " + undone);
+                }, "The last action could not be undone. Please try again.");
     }
 
     // ---------- List ----------
@@ -117,6 +146,7 @@ public class EventsController {
         emptyLabel.setText(events.isEmpty()
                 ? "No events yet. Click “Create event” to add your first one."
                 : "No events with this status.");
+        refreshUndo();
     }
 
     private Node eventRow(Event event, EventStatus status) {
@@ -137,7 +167,9 @@ public class EventsController {
                 new SimpleDateFormat("EEE, MMM d, yyyy · HH:mm", Locale.ENGLISH).format(event.getDate()));
         Label where = meta("mdi2m-map-marker-outline", event.getLocation());
         Label capacity = meta("mdi2a-account-group-outline", event.getCapacity() + " places");
-        HBox metaRow = new HBox(18, when, where, capacity);
+        Label volunteers = meta("mdi2h-hand-heart-outline",
+                event.getAcceptedVolunteers().size() + " volunteers accepted");
+        HBox metaRow = new HBox(18, when, where, capacity, volunteers);
 
         Label details = new Label(event.getDetails());
         details.getStyleClass().add("caption");
@@ -148,6 +180,16 @@ public class EventsController {
 
         HBox actions = new HBox(8);
         actions.setAlignment(Pos.CENTER_RIGHT);
+        long pending = eventService.countPending(event);
+        Button review = new Button(pending > 0 ? "Applications (" + pending + " new)" : "Applications");
+        review.setGraphic(new FontIcon("mdi2c-clipboard-account-outline"));
+        review.getStyleClass().add(pending > 0 ? "btn-accent" : "btn-secondary");
+        review.setOnAction(e -> showApplications(event));
+        Button tasks = new Button("Tasks (" + eventService.getTasks(event).size() + ")");
+        tasks.setGraphic(new FontIcon("mdi2c-checkbox-marked-circle-outline"));
+        tasks.getStyleClass().add("btn-secondary");
+        tasks.setOnAction(e -> showTasks(event, status == EventStatus.CANCELLED));
+        actions.getChildren().addAll(tasks, review);
         if (status == EventStatus.DRAFT) {
             Button publish = new Button("Publish");
             publish.setGraphic(new FontIcon("mdi2b-bullhorn-outline"));
@@ -191,6 +233,299 @@ public class EventsController {
         return badge;
     }
 
+    // ---------- Volunteer applications (Command pattern) ----------
+
+    private void showApplications(Event event) {
+        VBox list = new VBox(10);
+        Label summary = new Label();
+        summary.getStyleClass().add("caption");
+        summary.setWrapText(true);
+
+        ScrollPane scroll = new ScrollPane(list);
+        scroll.setFitToWidth(true);
+        scroll.setPrefHeight(380);
+        scroll.setStyle("-fx-background-color: transparent;");
+        VBox content = new VBox(12, summary, scroll);
+        content.setPrefWidth(620);
+        content.setStyle("-fx-padding: 8 8 0 8;");
+
+        Dialog<Void> dialog = new Dialog<>();
+        dialog.initOwner(eventList.getScene().getWindow());
+        dialog.getDialogPane().getStylesheets().addAll(eventList.getScene().getStylesheets());
+        dialog.setTitle("Volunteer applications");
+        dialog.setHeaderText("Applications for “" + event.getName() + "”");
+        dialog.getDialogPane().setContent(content);
+        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+
+        Runnable[] fill = new Runnable[1];
+        fill[0] = () -> {
+            List<VolunteerApplication> applications = manager == null
+                    ? List.of() : eventService.getApplications(manager, event);
+            long approved = applications.stream()
+                    .filter(a -> VolunteerApplication.APPROVED.equals(a.getStatus())).count();
+            summary.setText(applications.size() + " applications · " + approved + " approved · "
+                    + eventService.countPending(event) + " waiting for review. "
+                    + "Approved volunteers receive this event's updates. You can undo your last decision.");
+            list.getChildren().clear();
+            if (applications.isEmpty()) {
+                Label none = new Label("No volunteers have applied yet. Volunteers were told about this event when you created it.");
+                none.getStyleClass().add("caption");
+                none.setWrapText(true);
+                list.getChildren().add(none);
+            }
+            boolean cancelled = event.getStatus() == EventStatus.CANCELLED;
+            for (VolunteerApplication application : applications) {
+                list.getChildren().add(applicationRow(application, cancelled, fill[0]));
+            }
+        };
+        fill[0].run();
+        dialog.showAndWait();
+        showEvents();
+    }
+
+    private Node applicationRow(VolunteerApplication application, boolean eventCancelled, Runnable refresh) {
+        Volunteer volunteer = application.getVolunteer();
+        Label name = new Label(volunteer.getName());
+        name.getStyleClass().add("event-name");
+        HBox titleRow = new HBox(10, name, applicationBadge(application.getStatus()));
+        titleRow.setAlignment(Pos.CENTER_LEFT);
+
+        String skills = volunteer.getSkills() == null || volunteer.getSkills().isEmpty()
+                ? "No skills listed" : String.join(", ", volunteer.getSkills());
+        Label contact = meta("mdi2e-email-outline", volunteer.getContactInfo());
+        Label skillLabel = meta("mdi2s-star-outline", skills);
+        Label applied = meta("mdi2c-clock-outline", "Applied "
+                + new SimpleDateFormat("MMM d, HH:mm", Locale.ENGLISH).format(application.getAppliedAt()));
+        VBox info = new VBox(6, titleRow, new HBox(18, contact, applied), skillLabel);
+        HBox.setHgrow(info, Priority.ALWAYS);
+
+        // Approved volunteers: their tasks and certificate for this event
+        if (VolunteerApplication.APPROVED.equals(application.getStatus())) {
+            List<com.nonprofit.model.Task> assigned = eventService.getAssignedTasks(application);
+            info.getChildren().add(meta("mdi2c-checkbox-marked-circle-outline", assigned.isEmpty()
+                    ? "No tasks yet"
+                    : "Tasks: " + String.join(", ", assigned.stream()
+                            .map(com.nonprofit.model.Task::getDescription).toList())));
+            Certificate certificate = eventService.getCertificate(application);
+            if (certificate != null) {
+                info.getChildren().add(meta("mdi2c-certificate-outline", "Certificate " + certificate.getCertificateId()));
+            }
+        }
+
+        HBox actions = new HBox(8);
+        actions.setAlignment(Pos.CENTER_RIGHT);
+        if (VolunteerApplication.APPROVED.equals(application.getStatus()) && !eventCancelled) {
+            Button assign = new Button("Assign task");
+            assign.setGraphic(new FontIcon("mdi2c-clipboard-plus-outline"));
+            assign.getStyleClass().add("btn-secondary");
+            assign.setOnAction(e -> chooseTask(application, assign, refresh));
+            Button certify = new Button("Issue certificate");
+            certify.setGraphic(new FontIcon("mdi2c-certificate-outline"));
+            certify.getStyleClass().add("btn-primary");
+            certify.setDisable(eventService.getCertificate(application) != null);
+            certify.setOnAction(e -> issueCertificate(application, certify, refresh));
+            actions.getChildren().addAll(assign, certify);
+        }
+        if (application.isPending() && !eventCancelled) {
+            Button approve = new Button("Approve");
+            approve.setGraphic(new FontIcon("mdi2c-check"));
+            approve.getStyleClass().add("btn-primary");
+            Button reject = new Button("Reject");
+            reject.getStyleClass().add("btn-ghost");
+            approve.setOnAction(e -> decide(application, true, approve, reject, refresh));
+            reject.setOnAction(e -> decide(application, false, approve, reject, refresh));
+            actions.getChildren().addAll(reject, approve);
+        }
+
+        HBox row = new HBox(info, actions);
+        row.getStyleClass().add("event-row");
+        return row;
+    }
+
+    private void decide(VolunteerApplication application, boolean approve,
+                        Button approveButton, Button rejectButton, Runnable refresh) {
+        approveButton.setDisable(true);
+        rejectButton.setDisable(true);
+        String who = application.getVolunteer().getName();
+        runInBackground(() -> {
+            if (approve) {
+                eventService.approve(manager, application);
+            } else {
+                eventService.reject(manager, application);
+            }
+            return null;
+        }, ignored -> {
+            refresh.run();
+            refreshUndo();
+            Toast.success(eventList, approve
+                    ? who + " was approved and notified."
+                    : who + "'s application was rejected and they were notified.");
+        }, "The application could not be updated. Please try again.");
+    }
+
+    private void chooseTask(VolunteerApplication application, Button source, Runnable refresh) {
+        List<com.nonprofit.model.Task> choices = eventService.getAssignableTasks(application);
+        String who = application.getVolunteer().getName();
+        if (choices.isEmpty()) {
+            Alert info = styledAlert(Alert.AlertType.INFORMATION, "Assign task");
+            info.setHeaderText("No task to assign");
+            info.setContentText(eventService.getTasks(application.getEvent()).isEmpty()
+                    ? "This event has no tasks yet. Close this window and add one from the event's “Tasks” button."
+                    : who + " already has every task of this event.");
+            info.showAndWait();
+            return;
+        }
+        ComboBox<com.nonprofit.model.Task> picker = new ComboBox<>(FXCollections.observableArrayList(choices));
+        picker.setMaxWidth(Double.MAX_VALUE);
+        picker.setConverter(new javafx.util.StringConverter<>() {
+            @Override
+            public String toString(com.nonprofit.model.Task task) {
+                if (task == null) return "";
+                return task.getRequiredSkills().isEmpty() ? task.getDescription()
+                        : task.getDescription() + " (needs " + String.join(", ", task.getRequiredSkills()) + ")";
+            }
+
+            @Override
+            public com.nonprofit.model.Task fromString(String text) {
+                return null;
+            }
+        });
+        picker.getSelectionModel().selectFirst();
+        Label skills = new Label("Skills of " + who + ": " + (application.getVolunteer().getSkills().isEmpty()
+                ? "none listed" : String.join(", ", application.getVolunteer().getSkills())));
+        skills.getStyleClass().add("caption");
+        skills.setWrapText(true);
+        VBox content = new VBox(10, picker, skills);
+        content.setPrefWidth(420);
+        content.setStyle("-fx-padding: 8 8 0 8;");
+
+        Dialog<com.nonprofit.model.Task> dialog = new Dialog<>();
+        dialog.initOwner(eventList.getScene().getWindow());
+        dialog.getDialogPane().getStylesheets().addAll(eventList.getScene().getStylesheets());
+        dialog.setTitle("Assign task");
+        dialog.setHeaderText("Assign a task to " + who);
+        dialog.getDialogPane().setContent(content);
+        ButtonType assignType = new ButtonType("Assign", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, assignType);
+        dialog.setResultConverter(button -> button == assignType ? picker.getValue() : null);
+
+        dialog.showAndWait().ifPresent(task -> {
+            source.setDisable(true);
+            runInBackground(() -> {
+                eventService.assignTask(manager, application, task);
+                return null;
+            }, ignored -> {
+                refresh.run();
+                refreshUndo();
+                Toast.success(eventList, "“" + task.getDescription() + "” was assigned to " + who + ".");
+            }, "The task could not be assigned. Please try again.");
+        });
+    }
+
+    private void issueCertificate(VolunteerApplication application, Button source, Runnable refresh) {
+        String who = application.getVolunteer().getName();
+        Alert confirm = styledAlert(Alert.AlertType.CONFIRMATION, "Issue certificate");
+        confirm.setHeaderText("Issue a certificate to " + who + "?");
+        confirm.setContentText("It thanks them for volunteering at “" + application.getEvent().getName()
+                + "”. They are notified and can view it on their Volunteer page.");
+        ButtonType issue = new ButtonType("Issue certificate", ButtonBar.ButtonData.OK_DONE);
+        confirm.getButtonTypes().setAll(ButtonType.CANCEL, issue);
+        if (confirm.showAndWait().orElse(ButtonType.CANCEL) != issue) {
+            return;
+        }
+        source.setDisable(true);
+        runInBackground(() -> eventService.issueCertificate(manager, application),
+                certificate -> {
+                    refresh.run();
+                    refreshUndo();
+                    Toast.success(eventList, "Certificate " + certificate.getCertificateId() + " issued to " + who + ".");
+                }, "The certificate could not be issued. Please try again.");
+    }
+
+    // ---------- Tasks ----------
+
+    private void showTasks(Event event, boolean cancelled) {
+        VBox list = new VBox(10);
+        ScrollPane scroll = new ScrollPane(list);
+        scroll.setFitToWidth(true);
+        scroll.setPrefHeight(260);
+        scroll.setStyle("-fx-background-color: transparent;");
+
+        TextField description = new TextField();
+        description.setPromptText("e.g. Welcome guests at the entrance");
+        TextField skills = new TextField();
+        skills.setPromptText("Optional, comma separated, e.g. first aid, Arabic");
+        Label error = new Label();
+        error.getStyleClass().add("error-text");
+        error.setWrapText(true);
+        Button add = new Button("Add task");
+        add.setGraphic(new FontIcon("mdi2p-plus"));
+        add.getStyleClass().add("btn-accent");
+        HBox form = new HBox(12, field("Task *", description), field("Required skills", skills), add);
+        form.setAlignment(Pos.BOTTOM_LEFT);
+        form.getChildren().forEach(n -> HBox.setHgrow(n, n == add ? Priority.NEVER : Priority.ALWAYS));
+        setShown(form, !cancelled);
+
+        Runnable fill = () -> {
+            list.getChildren().clear();
+            List<com.nonprofit.model.Task> tasks = eventService.getTasks(event);
+            if (tasks.isEmpty()) {
+                Label none = new Label("No tasks yet. Add the jobs volunteers will do at this event, then assign them from “Applications”.");
+                none.getStyleClass().add("caption");
+                none.setWrapText(true);
+                list.getChildren().add(none);
+            }
+            for (com.nonprofit.model.Task task : tasks) {
+                Label name = new Label(task.getDescription());
+                name.getStyleClass().add("event-name");
+                Label needs = meta("mdi2s-star-outline", task.getRequiredSkills().isEmpty()
+                        ? "No special skills" : String.join(", ", task.getRequiredSkills()));
+                Label who = meta("mdi2a-account-outline", task.getAssignedVolunteers().isEmpty()
+                        ? "Nobody assigned yet"
+                        : String.join(", ", task.getAssignedVolunteers().stream().map(v -> v.getName()).toList()));
+                VBox row = new VBox(6, name, new HBox(18, needs, who));
+                row.getStyleClass().add("event-row");
+                list.getChildren().add(row);
+            }
+        };
+        add.setOnAction(e -> {
+            try {
+                eventService.addTask(event, description.getText(), skills.getText());
+                description.clear();
+                skills.clear();
+                error.setText("");
+                fill.run();
+            } catch (IllegalArgumentException | IllegalStateException ex) {
+                error.setText(ex.getMessage());
+            } catch (RuntimeException ex) {
+                ex.printStackTrace();
+                error.setText("The task could not be saved. Check your connection and try again.");
+            }
+        });
+        fill.run();
+
+        VBox content = new VBox(12, form, error, scroll);
+        content.setPrefWidth(640);
+        content.setStyle("-fx-padding: 8 8 0 8;");
+        Dialog<Void> dialog = new Dialog<>();
+        dialog.initOwner(eventList.getScene().getWindow());
+        dialog.getDialogPane().getStylesheets().addAll(eventList.getScene().getStylesheets());
+        dialog.setTitle("Event tasks");
+        dialog.setHeaderText("Tasks for “" + event.getName() + "”");
+        dialog.getDialogPane().setContent(content);
+        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        dialog.showAndWait();
+        showEvents();
+    }
+
+    private static Label applicationBadge(String status) {
+        return switch (status) {
+            case VolunteerApplication.APPROVED -> badge("Approved", "badge-success");
+            case VolunteerApplication.REJECTED -> badge("Rejected", "badge-danger");
+            default -> badge("Pending", "badge-warning");
+        };
+    }
+
     // ---------- Publish / cancel ----------
 
     private void confirmPublish(Event event, Button source) {
@@ -218,9 +553,10 @@ public class EventsController {
         Label error = new Label();
         error.getStyleClass().add("error-text");
         error.setWrapText(true);
-        Label hint = new Label(status == EventStatus.PUBLISHED
+        Label hint = new Label((status == EventStatus.PUBLISHED
                 ? "Volunteers and donors will be told that this event is cancelled, with your reason."
-                : "Volunteers were told about this event, so they will be told it is cancelled, with your reason.");
+                : "Volunteers were told about this event, so they will be told it is cancelled, with your reason.")
+                + " Approved volunteers also get a personal message.");
         hint.getStyleClass().add("caption");
         hint.setWrapText(true);
 

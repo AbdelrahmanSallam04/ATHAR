@@ -25,13 +25,104 @@ public class Volunteer extends User {
     @Column(name = "preference")
     private List<String> preferences = new ArrayList<>();
 
-    /** Staff tickets for the events this volunteer works at (read-only side; tickets are saved through their event). */
+    /** Staff tickets for the events this volunteer works at (read-only side; tickets are saved one by one). */
     @OneToMany(mappedBy = "volunteer")
     private List<VolunteerTicket> tickets = new ArrayList<>();
+
+    // UML lists. Applications, tasks and certificates are saved in their own tables with their
+    // event; these lists are rebuilt from them whenever events are loaded (EventService).
+    @Transient
+    private List<VolunteerApplication> applications = new ArrayList<>();
+
+    @Transient
+    private List<Task> assignedTasks = new ArrayList<>();
+
+    @Transient
+    private List<Certificate> certificates = new ArrayList<>();
 
     public Volunteer() {
         super();
         setRole("VOLUNTEER");
+    }
+
+    /**
+     * Applies to help at an event (UML: applyForEvent). The application starts PENDING
+     * and is added to the event, where an event manager approves or rejects it.
+     */
+    public VolunteerApplication applyForEvent(Event event) {
+        VolunteerApplication application = new VolunteerApplication(this, event);
+        event.addApplication(application);
+        getApplications().add(application);
+        return application;
+    }
+
+    public List<VolunteerApplication> getApplications() {
+        if (applications == null) {
+            applications = new ArrayList<>();
+        }
+        return applications;
+    }
+
+    // ---------- Tasks (UML: assignTask / unassignTask) ----------
+
+    /** Receiver of AssignTaskCommand: links this volunteer and the task on both sides. */
+    public void assignTask(Task task) {
+        if (task == null) {
+            throw new IllegalArgumentException("Choose a task.");
+        }
+        if (!getAssignedTasks().contains(task)) {
+            assignedTasks.add(task);
+            task.addVolunteer(this);
+        }
+    }
+
+    /** Used by AssignTaskCommand.undo(). */
+    public void unassignTask(Task task) {
+        getAssignedTasks().remove(task);
+        if (task != null) {
+            task.removeVolunteer(this);
+        }
+    }
+
+    public List<Task> getAssignedTasks() {
+        if (assignedTasks == null) {
+            assignedTasks = new ArrayList<>();
+        }
+        return assignedTasks;
+    }
+
+    // ---------- Certificates (UML: removeCertificate) ----------
+
+    /** Called by IssueCertificateCommand.execute(); the event keeps it too. */
+    public void addCertificate(Certificate certificate) {
+        if (certificate != null && !getCertificates().contains(certificate)) {
+            certificates.add(certificate);
+            certificate.getEvent().addCertificate(certificate);
+        }
+    }
+
+    /** Used by IssueCertificateCommand.undo(). */
+    public void removeCertificate(Certificate certificate) {
+        getCertificates().remove(certificate);
+        if (certificate != null) {
+            certificate.getEvent().removeCertificate(certificate);
+        }
+    }
+
+    public List<Certificate> getCertificates() {
+        if (certificates == null) {
+            certificates = new ArrayList<>();
+        }
+        return certificates;
+    }
+
+    /** This volunteer's certificate for the event, or null (events are compared by id once saved). */
+    public Certificate getCertificateFor(Event event) {
+        return getCertificates().stream().filter(c -> sameEvent(c.getEvent(), event)).findFirst().orElse(null);
+    }
+
+    private static boolean sameEvent(Event a, Event b) {
+        return a == b || (a != null && b != null && a.getEventId() != null && a.getEventId().equals(b.getEventId()));
     }
 
     public Volunteer(String name, String contactInfo, String passwordHash) {

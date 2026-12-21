@@ -47,6 +47,9 @@
             <ToggleButton fx:id="communicationsNav" text="Communications" userData="communications" toggleGroup="$navGroup" styleClass="sidebar-item">
                 <graphic><FontIcon iconLiteral="mdi2m-message-text-outline" iconSize="20"/></graphic>
             </ToggleButton>
+            <ToggleButton fx:id="volunteerNav" text="Volunteer" userData="volunteer-events" toggleGroup="$navGroup" styleClass="sidebar-item">
+                <graphic><FontIcon iconLiteral="mdi2h-hand-heart-outline" iconSize="20"/></graphic>
+            </ToggleButton>
             <ToggleButton fx:id="eventsNav" text="Events" userData="events" toggleGroup="$navGroup" styleClass="sidebar-item">
                 <graphic><FontIcon iconLiteral="mdi2c-calendar-star" iconSize="20"/></graphic>
             </ToggleButton>
