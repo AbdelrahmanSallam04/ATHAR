@@ -6,6 +6,7 @@ import com.nonprofit.model.Event;
 import com.nonprofit.model.Ticket;
 import com.nonprofit.model.User;
 import com.nonprofit.model.enums.EventStatus;
+import com.nonprofit.pattern.facade.EventFacade;
 import com.nonprofit.pattern.factory.payment.CashPaymentCreator;
 import com.nonprofit.pattern.factory.payment.CheckPaymentCreator;
 import com.nonprofit.pattern.factory.payment.FawryPaymentCreator;
@@ -39,8 +40,9 @@ import java.util.function.Consumer;
  * and beneficiaries for workshops (free tickets).
  *
  * The screen never decides who may register or what a ticket costs: it asks the event
- * (Factory Method createTicket, through EventService), and registering, cancelling and the
- * waiting list are handled by the event's current state (State pattern).
+ * (Factory Method createTicket, through EventService). Registering goes through the
+ * EventFacade; registering, cancelling and the waiting list are handled by the event's
+ * current state (State pattern).
  */
 public class EventRegistrationController {
 
@@ -61,6 +63,8 @@ public class EventRegistrationController {
     @FXML private VBox emptyState;
 
     private final EventService eventService = new EventService();
+    /** Registering goes through the Events facade (UML: User ..> EventFacade). */
+    private final EventFacade eventFacade = new EventFacade();
     private final User user = UserSession.getCurrentUser();
 
     @FXML
@@ -219,7 +223,7 @@ public class EventRegistrationController {
     /** Registers through the event's current state: a ticket when Open, the waiting list when Full. */
     private void register(Event event, PaymentCreator paymentCreator, Button source) {
         source.setDisable(true);
-        runInBackground(() -> eventService.register(event, user, paymentCreator), ticket -> {
+        runInBackground(() -> eventFacade.registerForEvent(user, event, paymentCreator), ticket -> {
             showEvents();
             Toast.success(eventList, ticket != null
                     ? "You are registered for “" + event.getName() + "”. Your ticket is under My tickets."

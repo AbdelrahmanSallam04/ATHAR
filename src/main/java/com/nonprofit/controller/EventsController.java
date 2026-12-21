@@ -224,7 +224,7 @@ public class EventsController {
                         "Start “" + event.getName() + "”?",
                         "Registration closes and attendees and volunteers are welcomed."
                                 + (event.getWaitingList().isEmpty() ? "" : " People on the waiting list are told no place became free."),
-                        "Start", () -> eventService.start(event), "“" + event.getName() + "” has started."));
+                        "Start", () -> requireManager().startEvent(event), "“" + event.getName() + "” has started."));
                 actions.getChildren().add(start);
             }
             case ONGOING -> {
@@ -234,7 +234,7 @@ public class EventsController {
                 complete.setOnAction(e -> confirmLifecycle(event, complete, "Complete event",
                         "Mark “" + event.getName() + "” as completed?",
                         "Attendees and volunteers are thanked. The event can't be changed afterwards.",
-                        "Complete", () -> eventService.complete(event), "“" + event.getName() + "” is completed."));
+                        "Complete", () -> requireManager().completeEvent(event), "“" + event.getName() + "” is completed."));
                 actions.getChildren().add(complete);
             }
             default -> {
@@ -586,12 +586,20 @@ public class EventsController {
         }
         source.setDisable(true);
         runInBackground(() -> {
-            eventService.publish(event);
+            requireManager().publishEvent(event);
             return null;
         }, ignored -> {
             showEvents();
             Toast.success(eventList, "“" + event.getName() + "” is published and announced to volunteers and donors.");
         }, "The event could not be published. Please try again.");
+    }
+
+    /** The logged-in event manager, who runs events through the EventFacade. */
+    private EventManager requireManager() {
+        if (manager == null) {
+            throw new IllegalStateException("Only event managers can manage events.");
+        }
+        return manager;
     }
 
     /** Confirms a lifecycle step (start / complete), then runs it in the background. */
@@ -739,7 +747,7 @@ public class EventsController {
         dialog.showAndWait().ifPresent(why -> {
             source.setDisable(true);
             runInBackground(() -> {
-                eventService.cancel(event, why);
+                requireManager().cancelEvent(event, why);
                 return null;
             }, ignored -> {
                 showEvents();
@@ -833,7 +841,7 @@ public class EventsController {
                 Date when = toDate(date.getValue(), time.getText());
                 EventCreator creator = createEventCreator(type.getValue(), targetAmount.getText(),
                         ticketPrice.getText(), instructor.getText(), materials.getText(), targetArea.getText());
-                created[0] = eventService.createEvent(creator, name.getText(), when,
+                created[0] = requireManager().createEvent(creator, name.getText(), when,
                         location.getText(), capacity.getValue());
             } catch (IllegalArgumentException ex) {
                 error.setText(ex.getMessage());
