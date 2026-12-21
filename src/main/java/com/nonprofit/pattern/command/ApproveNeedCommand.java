@@ -1,7 +1,7 @@
 package com.nonprofit.pattern.command;
 
 import com.nonprofit.model.Need;
-import com.nonprofit.model.NeedStatus;
+import com.nonprofit.model.enums.NeedStatus;
 
 /**
  * ConcreteCommand that approves a PENDING beneficiary need and remembers previousStatus for undo.
@@ -39,7 +39,7 @@ public class ApproveNeedCommand implements IManagerCommand {
         if (need == null) {
             return "Approve need";
         }
-        return "Approved need: " + need.getCategory().getDisplayName() + " — " + need.getSummary();
+        return "Approved need: " + need.getCategory().getDisplayName() + " â€” " + need.getSummary();
     }
 
     public Need getNeed() {

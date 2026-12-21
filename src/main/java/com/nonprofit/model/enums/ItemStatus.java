@@ -1,4 +1,4 @@
-package com.nonprofit.model;
+package com.nonprofit.model.enums;
 
 /**
  * Lifecycle status of an individual donated {@link FoodItem} or {@link ClothingItem}.

@@ -1,4 +1,4 @@
-package com.nonprofit.model;
+package com.nonprofit.model.enums;
 
 /**
  * Standardized clothing sizes for {@link ClothingItem}.

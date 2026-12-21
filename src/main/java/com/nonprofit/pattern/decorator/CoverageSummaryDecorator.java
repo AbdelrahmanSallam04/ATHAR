@@ -3,7 +3,7 @@ package com.nonprofit.pattern.decorator;
 import com.nonprofit.model.Beneficiary;
 import com.nonprofit.model.FinancialNeed;
 import com.nonprofit.model.Need;
-import com.nonprofit.model.NeedStatus;
+import com.nonprofit.model.enums.NeedStatus;
 
 import java.util.List;
 

@@ -1,4 +1,4 @@
-package com.nonprofit.model;
+package com.nonprofit.model.enums;
 
 /**
  * Standardized clothing categories for {@link ClothingItem}.

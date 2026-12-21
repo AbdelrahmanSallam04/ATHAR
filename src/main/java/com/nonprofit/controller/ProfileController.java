@@ -2,7 +2,7 @@ package com.nonprofit.controller;
 
 import com.nonprofit.model.Address;
 import com.nonprofit.pattern.template.donation.Donation;
-import com.nonprofit.model.DonationStatus;
+import com.nonprofit.model.enums.DonationStatus;
 import com.nonprofit.model.Donor;
 import com.nonprofit.service.ProfileService;
 import com.nonprofit.view.Toast;
@@ -105,7 +105,7 @@ public class ProfileController implements ShellAware {
 
         ProgressIndicator spinner = new ProgressIndicator();
         spinner.setMaxSize(36, 36);
-        historyTable.setPlaceholder(new VBox(10, spinner, new Label("Loading your donations…")) {{
+        historyTable.setPlaceholder(new VBox(10, spinner, new Label("Loading your donationsâ€¦")) {{
             setAlignment(javafx.geometry.Pos.CENTER);
         }});
 

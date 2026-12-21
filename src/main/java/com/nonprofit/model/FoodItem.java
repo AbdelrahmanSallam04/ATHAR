@@ -1,5 +1,7 @@
 package com.nonprofit.model;
 
+import com.nonprofit.model.enums.FoodType;
+import com.nonprofit.model.enums.ItemStatus;
 import com.nonprofit.pattern.template.donation.FoodDonation;
 import jakarta.persistence.*;
 
@@ -21,7 +23,7 @@ public class FoodItem {
     @JoinColumn(name = "donation_id", nullable = false)
     private FoodDonation donation;
 
-    @Convert(converter = EnumConverters.FoodTypeConverter.class)
+    @Enumerated(EnumType.STRING)
     @Column(name = "food_type", nullable = false)
     private FoodType foodType;
 

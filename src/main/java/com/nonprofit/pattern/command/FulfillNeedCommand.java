@@ -6,7 +6,7 @@ import com.nonprofit.model.FinancialNeed;
 import com.nonprofit.model.FoodItem;
 import com.nonprofit.model.FoodNeed;
 import com.nonprofit.model.Need;
-import com.nonprofit.model.NeedStatus;
+import com.nonprofit.model.enums.NeedStatus;
 import com.nonprofit.model.OrganizationFund;
 
 import java.util.ArrayList;

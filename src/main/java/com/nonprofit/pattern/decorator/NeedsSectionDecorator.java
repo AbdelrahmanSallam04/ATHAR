@@ -2,7 +2,7 @@ package com.nonprofit.pattern.decorator;
 
 import com.nonprofit.model.Beneficiary;
 import com.nonprofit.model.Need;
-import com.nonprofit.model.NeedStatus;
+import com.nonprofit.model.enums.NeedStatus;
 
 import java.util.List;
 
@@ -27,7 +27,7 @@ public class NeedsSectionDecorator extends ReportDecorator {
         for (int i = 0; i < needs.size(); i++) {
             Need need = needs.get(i);
             String status = need.getStatus() != null ? need.getStatus().name() : NeedStatus.PENDING.name();
-            sb.append(String.format("  %d. [%s] %s — %s\n",
+            sb.append(String.format("  %d. [%s] %s â€” %s\n",
                     i + 1, status, need.getCategory().getDisplayName(), need.getSummary()));
         }
         return sb.toString();

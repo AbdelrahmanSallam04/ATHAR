@@ -1,4 +1,4 @@
-package com.nonprofit.model;
+package com.nonprofit.model.enums;
 
 /**
  * Target gender/age categories for {@link ClothingItem}.

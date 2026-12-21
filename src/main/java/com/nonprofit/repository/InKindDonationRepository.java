@@ -3,6 +3,7 @@ package com.nonprofit.repository;
 import com.nonprofit.pattern.template.donation.ClothesDonation;
 import com.nonprofit.pattern.template.donation.FoodDonation;
 import com.nonprofit.model.*;
+import com.nonprofit.model.enums.*;
 import com.nonprofit.util.HibernateUtil;
 import org.hibernate.Session;
 import org.hibernate.Transaction;

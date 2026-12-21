@@ -1,4 +1,4 @@
-package com.nonprofit.model;
+package com.nonprofit.model.enums;
 
 public enum DonationStatus {
     PENDING("Pending Pickup Dispatch"),

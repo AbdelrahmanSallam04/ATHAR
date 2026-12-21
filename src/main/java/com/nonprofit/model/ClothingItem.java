@@ -1,5 +1,9 @@
 package com.nonprofit.model;
 
+import com.nonprofit.model.enums.ClothingCategory;
+import com.nonprofit.model.enums.ClothingSize;
+import com.nonprofit.model.enums.GenderCategory;
+import com.nonprofit.model.enums.ItemStatus;
 import com.nonprofit.pattern.template.donation.ClothesDonation;
 import jakarta.persistence.*;
 
@@ -21,15 +25,15 @@ public class ClothingItem {
     @JoinColumn(name = "donation_id", nullable = false)
     private ClothesDonation donation;
 
-    @Convert(converter = EnumConverters.ClothingCategoryConverter.class)
+    @Enumerated(EnumType.STRING)
     @Column(name = "clothing_type", nullable = false)
     private ClothingCategory category;
 
-    @Convert(converter = EnumConverters.GenderCategoryConverter.class)
+    @Enumerated(EnumType.STRING)
     @Column(name = "gender_category", nullable = false)
     private GenderCategory gender = GenderCategory.UNISEX;
 
-    @Convert(converter = EnumConverters.ClothingSizeConverter.class)
+    @Enumerated(EnumType.STRING)
     @Column(name = "size", nullable = false)
     private ClothingSize size = ClothingSize.M;
 

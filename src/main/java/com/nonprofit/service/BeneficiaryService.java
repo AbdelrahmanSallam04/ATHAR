@@ -2,17 +2,17 @@ package com.nonprofit.service;
 
 import com.nonprofit.model.Beneficiary;
 import com.nonprofit.model.BeneficiaryManager;
-import com.nonprofit.model.ClothingCategory;
+import com.nonprofit.model.enums.ClothingCategory;
 import com.nonprofit.model.ClothingItem;
 import com.nonprofit.model.ClothingNeed;
-import com.nonprofit.model.ClothingSize;
+import com.nonprofit.model.enums.ClothingSize;
 import com.nonprofit.model.FinancialNeed;
 import com.nonprofit.model.FoodItem;
 import com.nonprofit.model.FoodNeed;
-import com.nonprofit.model.FoodType;
-import com.nonprofit.model.GenderCategory;
+import com.nonprofit.model.enums.FoodType;
+import com.nonprofit.model.enums.GenderCategory;
 import com.nonprofit.model.Need;
-import com.nonprofit.model.NeedStatus;
+import com.nonprofit.model.enums.NeedStatus;
 import com.nonprofit.model.OrganizationFund;
 import com.nonprofit.pattern.command.ApproveNeedCommand;
 import com.nonprofit.pattern.command.FulfillNeedCommand;
@@ -61,7 +61,7 @@ public class BeneficiaryService {
         return new BeneficiaryManager();
     }
 
-    // ─── Queries ──────────────────────────────────────────────────────────────
+    // â”€â”€â”€ Queries â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     public List<Beneficiary> getAllBeneficiaries() {
         List<Beneficiary> all = repository.findAllWithDetails();
@@ -99,7 +99,7 @@ public class BeneficiaryService {
         return repository.findAvailableClothingItems(category, gender, size);
     }
 
-    // ─── Structured Beneficiary Need Requests (Polymorphic Need Subclasses) ──
+    // â”€â”€â”€ Structured Beneficiary Need Requests (Polymorphic Need Subclasses) â”€â”€
 
     public FinancialNeed submitFinancialNeed(Beneficiary beneficiary, double amountEGP, String description) {
         validateBeneficiary(beneficiary);
@@ -156,7 +156,7 @@ public class BeneficiaryService {
         }
     }
 
-    // ─── Manager Actions (Two-Step Command Pattern) ──────────────────────────
+    // â”€â”€â”€ Manager Actions (Two-Step Command Pattern) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /** Step 1: Approve a PENDING need so it stays open and eligible for fulfillment. */
     public void approveNeed(Beneficiary beneficiary, Need need) {
@@ -264,7 +264,7 @@ public class BeneficiaryService {
         return manager.getInvoker().getHistory();
     }
 
-    // ─── Impact Reports (Decorator Pattern) ───────────────────────────────────
+    // â”€â”€â”€ Impact Reports (Decorator Pattern) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     public String generateImpactReport(Beneficiary beneficiary,
                                        boolean includeNeeds,
