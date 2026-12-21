@@ -1,17 +1,26 @@
 package com.nonprofit.model;
 
-import java.util.Date;
+import jakarta.persistence.*;
 
 /**
  * Workshop event (UML: Workshop extends Event): a session given by an instructor.
+ * Product of the Factory Method: created by WorkshopCreator.
  */
+@Entity
+@Table(name = "workshop")
 public class Workshop extends Event {
 
+    @Column(name = "instructor", nullable = false)
     private String instructor;
+
+    @Column(name = "materials")
     private String materials;
 
-    public Workshop(String name, Date date, String location, int capacity, String instructor, String materials) {
-        super(name, date, location, capacity);
+    /** For Hibernate only. */
+    protected Workshop() {
+    }
+
+    public Workshop(String instructor, String materials) {
         this.instructor = instructor;
         this.materials = materials;
     }

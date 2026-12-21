@@ -1,6 +1,10 @@
 package com.nonprofit.model;
 
+import com.nonprofit.model.enums.EventStatus;
 import com.nonprofit.pattern.observer.IEventObserver;
+import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -8,36 +12,69 @@ import java.util.Date;
 import java.util.List;
 
 /**
- * Subject of the Observer pattern (UML: Event).
+ * Subject of the Observer pattern and product of the Factory Method (UML: Event).
  *
- * This class currently holds only the Observer part of the UML Event: the basic fields and
- * the observer lists / notify methods. The Events module adds the rest from the diagram
- * (Factory Method subclasses Fundraiser / Workshop / OutreachProgram, the State pattern
- * fields and methods, tickets, tasks, applications, and the database mapping).
+ * Concrete events are created by an EventCreator (Fundraiser / Workshop / OutreachProgram
+ * creators), which then fills in the shared details through {@link #setDetails}.
+ * Saved in the "event" table; each subclass adds its own table (JOINED inheritance).
+ * Still to come from the diagram: the State pattern fields and methods, tickets, tasks
+ * and applications.
  *
  * Observers:
  *  - attendees and acceptedVolunteers: Users, notified about this event only
  *  - postObservers: the AnnouncementPostObserver, which announces to every user
  * Each User observer then uses its communication strategy (Email / SMS / Social media).
  */
+@Entity
+@Table(name = "event")
+@Inheritance(strategy = InheritanceType.JOINED)
 public abstract class Event {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "event_id")
+    protected Long eventId;
+
+    @Column(name = "name", nullable = false)
     protected String name;
+
+    @Temporal(TemporalType.TIMESTAMP)
+    @Column(name = "event_date", nullable = false)
     protected Date date;
+
+    @Column(name = "location", nullable = false)
     protected String location;
+
+    @Column(name = "capacity", nullable = false)
     protected int capacity;
+
+    /**
+     * Simple status until the State pattern is added. Stored as plain text (not a MySQL
+     * ENUM column) so new statuses can be added later without changing the table.
+     */
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "status", nullable = false, length = 20)
+    protected EventStatus status = EventStatus.DRAFT;
 
     // ---------- Observer (subject side) ----------
     // Not saved to the database: rebuild them when an event is loaded
     // (ticket holders -> addAttendee, accepted applications -> addAcceptedVolunteer).
+    @Transient
     private final List<IEventObserver> acceptedVolunteers = new ArrayList<>();
+    @Transient
     private final List<IEventObserver> attendees = new ArrayList<>();
+    @Transient
     private IEventObserver postObservers;
 
     protected Event() {
     }
 
-    protected Event(String name, Date date, String location, int capacity) {
+    /**
+     * Fills in the details every event shares. Called by EventCreator.planEvent()
+     * (Factory Method) right after the concrete event is created.
+     */
+    public void setDetails(String name, Date date, String location, int capacity) {
         this.name = name;
         this.date = date;
         this.location = location;
@@ -56,7 +93,7 @@ public abstract class Event {
         }
     }
 
-    /** Sets the post observer (the announcer attached by EventFacade.createEvent). */
+    /** Sets the post observer (the announcer attached by EventService.createEvent). */
     public void setPostObservers(IEventObserver observer) {
         this.postObservers = observer;
     }
@@ -98,6 +135,18 @@ public abstract class Event {
     public abstract String getDetails();
 
     // ---------- Getters / setters ----------
+
+    public Long getEventId() {
+        return eventId;
+    }
+
+    public EventStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(EventStatus status) {
+        this.status = status;
+    }
 
     public String getName() {
         return name;

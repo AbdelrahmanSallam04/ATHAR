@@ -44,6 +44,10 @@
         <mapping class="com.nonprofit.model.FoodNeed"/>
         <mapping class="com.nonprofit.model.ClothingNeed"/>
         <mapping class="com.nonprofit.model.EventManager"/>
+        <mapping class="com.nonprofit.model.Event"/>
+        <mapping class="com.nonprofit.model.Fundraiser"/>
+        <mapping class="com.nonprofit.model.Workshop"/>
+        <mapping class="com.nonprofit.model.OutreachProgram"/>
         <mapping class="com.nonprofit.model.BeneficiaryManager"/>
         <mapping class="com.nonprofit.model.Message"/>
     </session-factory>
