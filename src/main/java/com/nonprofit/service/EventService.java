@@ -15,45 +15,34 @@ import com.nonprofit.pattern.command.AssignTaskCommand;
 import com.nonprofit.pattern.command.IManagerCommand;
 import com.nonprofit.pattern.command.IssueCertificateCommand;
 import com.nonprofit.pattern.command.RejectApplicationCommand;
-import com.nonprofit.pattern.factory.event.EventCreator;
-import com.nonprofit.pattern.factory.payment.PaymentCreator;
 import com.nonprofit.pattern.observer.AnnouncementPostObserver;
 import com.nonprofit.repository.EventRepository;
 import com.nonprofit.repository.VolunteeringRepository;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
-import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Set;
-import java.util.function.Supplier;
 
 /**
- * Event use cases: create, publish and cancel events (event manager), apply to volunteer
- * (volunteer), and approve / reject / assign tasks / issue certificates / undo (event manager,
- * Command pattern).
+ * Event services next to the EventFacade: loading events, the volunteering use cases
+ * (apply, approve / reject / assign tasks / issue certificates / undo through the Command
+ * pattern), and registration follow-ups (cancel a registration, mark attendance, leave the
+ * waiting list). Creating events, the lifecycle steps and registering go through
+ * {@link com.nonprofit.pattern.facade.EventFacade}.
  *
  * Events, their status, volunteer applications, tasks, certificates and tickets are saved in
- * the database ({@link EventRepository}, {@link VolunteeringRepository}). The status is a
- * saved form of the event's current state.
+ * the database ({@link EventRepository}, {@link VolunteeringRepository}).
  *
- * State: lifecycle and registration requests (publish, start, complete, cancel, register,
- * cancel a registration, mark attendance) are passed to the event, whose current state does
- * the work or refuses; this class then saves what changed.
- *
- * Factory Method: this class never names a concrete event type. The screen passes an
- * EventCreator (Fundraiser / Workshop / OutreachProgram creator), which builds the event.
+ * State: registration follow-ups are passed to the event, whose current state does the work
+ * or refuses; the repository then saves what changed.
  *
  * Command: each manager action runs through the manager's CommandInvoker and is then saved.
  * If saving fails, the command is undone, so the screen and the database never disagree.
  *
  * Observer: observers are not saved, so they are attached again whenever events are loaded:
  * the announcer (AnnouncementPostObserver), ticket holders as attendees and approved
- * volunteers as accepted volunteers. Creating an event announces it to volunteers;
- * publishing announces it to volunteers and donors; cancelling notifies every observer
- * (notifyAll). Managers never receive these.
+ * volunteers as accepted volunteers.
  */
 public class EventService {
 
@@ -85,23 +74,9 @@ public class EventService {
     }
 
     // =====================================================================
-    //  Event manager: create / publish / cancel
+    //  Event manager: create / publish / start / complete / cancel go through
+    //  EventFacade (pattern/facade). This class keeps the rest.
     // =====================================================================
-
-    /**
-     * Creates the event as a draft, attaches the announcer (Observer) and saves it.
-     * The creator decides which concrete event is built (Factory Method).
-     *
-     * @throws IllegalArgumentException if a required field is missing or invalid
-     */
-    public Event createEvent(EventCreator creator, String name, Date date, String location, int capacity) {
-        if (creator == null) {
-            throw new IllegalArgumentException("Choose the event type.");
-        }
-        Event event = creator.planEvent(name, date, location, capacity); // starts in DraftState
-        attachAnnouncer(event);
-        return eventRepository.save(event);
-    }
 
     /**
      * Automatic announcement right after an event is created: volunteers hear about it
@@ -112,59 +87,14 @@ public class EventService {
                 + " coming up, and we need volunteers! Apply from the Volunteer page.");
     }
 
-    /** Publishes a draft (DraftState -> OpenState): its announcements now reach volunteers and donors. */
-    public void publish(Event event) {
-        applyAndSave(event, () -> {
-            event.publish();
-            return null;
-        });
-    }
-
-    /** The event begins (Open / Full -> Ongoing): registration closes and attendees are welcomed. */
-    public void start(Event event) {
-        applyAndSave(event, () -> {
-            event.start();
-            return null;
-        });
-    }
-
-    /** The event is over (Ongoing -> Completed): attendees and volunteers are thanked. */
-    public void complete(Event event) {
-        applyAndSave(event, () -> {
-            event.complete();
-            return null;
-        });
-    }
-
-    /**
-     * Cancels an event and notifies every observer (notifyAll): the announcer tells the
-     * audience that heard about it, and accepted volunteers and attendees are told directly.
-     */
-    public void cancel(Event event, String reason) {
-        String why = required(reason, "Give a reason for the cancellation.");
-        applyAndSave(event, () -> {
-            event.cancel(why);
-            return null;
-        });
-    }
-
     // =====================================================================
-    //  Registration (tickets): donors for fundraisers, beneficiaries for workshops
+    //  Registration (tickets): registering goes through EventFacade.registerForEvent;
+    //  cancelling, attendance and the waiting list are handled here
     // =====================================================================
-
-    /**
-     * Registers the user for the event. Returns their ticket, or null if the event was full
-     * and they joined the waiting list.
-     *
-     * @param paymentCreator how to pay for a paid (fundraiser) ticket; null for free tickets
-     */
-    public Ticket register(Event event, User user, PaymentCreator paymentCreator) {
-        return applyAndSave(event, () -> event.registerUser(user, paymentCreator));
-    }
 
     /** Cancels the ticket's registration; a full event offers the place to the waiting list. */
     public void cancelRegistration(Event event, Ticket ticket) {
-        applyAndSave(event, () -> {
+        eventRepository.applyAndSave(event, () -> {
             event.cancelRegistration(ticket);
             return null;
         });
@@ -172,7 +102,7 @@ public class EventService {
 
     /** Records that the ticket holder came (only while the event is ongoing). */
     public void markAttendance(Event event, Ticket ticket) {
-        applyAndSave(event, () -> {
+        eventRepository.applyAndSave(event, () -> {
             event.markAttendance(ticket);
             return null;
         });
@@ -183,7 +113,7 @@ public class EventService {
         if (!event.isWaiting(user)) {
             throw new IllegalStateException("You are not on the waiting list for this event.");
         }
-        applyAndSave(event, () -> {
+        eventRepository.applyAndSave(event, () -> {
             event.removeFromWaitingList(user);
             return null;
         });
@@ -205,31 +135,6 @@ public class EventService {
     /** What the user would pay for a ticket to this event (0 for free tickets). */
     public double getTicketPrice(Event event, User user) {
         return event.createTicket(user).getPrice();
-    }
-
-    /**
-     * Runs a State pattern action on the event, then saves what it changed in one transaction:
-     * the status, new / removed / attended tickets and the waiting list.
-     * If saving fails the error reaches the screen, which reloads the events from the database.
-     */
-    private <T> T applyAndSave(Event event, Supplier<T> action) {
-        List<Ticket> before = new ArrayList<>(event.getTickets());
-        Set<Ticket> attendedBefore = Collections.newSetFromMap(new IdentityHashMap<>());
-        before.stream().filter(Ticket::isAttended).forEach(attendedBefore::add);
-
-        T result = action.get();
-
-        List<Ticket> after = event.getTickets();
-        List<Ticket> issued = after.stream().filter(t -> !containsSame(before, t)).toList();
-        List<Ticket> cancelled = before.stream().filter(t -> !containsSame(after, t)).toList();
-        List<Ticket> attended = after.stream()
-                .filter(t -> t.isAttended() && !attendedBefore.contains(t) && t.getTicketId() != null).toList();
-        eventRepository.saveStateChanges(event, issued, cancelled, attended);
-        return result;
-    }
-
-    private static boolean containsSame(List<Ticket> tickets, Ticket ticket) {
-        return tickets.stream().anyMatch(t -> t == ticket);
     }
 
     // =====================================================================
@@ -498,12 +403,5 @@ public class EventService {
         if (!hasAnnouncer) {
             event.addPostObserver(new AnnouncementPostObserver());
         }
-    }
-
-    private static String required(String value, String message) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(message);
-        }
-        return value.trim();
     }
 }
