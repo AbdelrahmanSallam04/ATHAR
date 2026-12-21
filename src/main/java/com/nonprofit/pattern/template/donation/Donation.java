@@ -1,9 +1,9 @@
 package com.nonprofit.pattern.template.donation;
 
 import com.nonprofit.model.Address;
-import com.nonprofit.model.DonationStatus;
+import com.nonprofit.model.enums.DonationStatus;
 import com.nonprofit.model.Donor;
-import com.nonprofit.model.FulfillmentMethod;
+import com.nonprofit.model.enums.FulfillmentMethod;
 import com.nonprofit.model.Receipt;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -134,7 +134,7 @@ public abstract class Donation {
 
     /** How the donation is delivered or paid. Money donations override this with the payment method. */
     public String getMethodLabel() {
-        return fulfillmentMethod != null ? fulfillmentMethod.getDisplayName() : "—";
+        return fulfillmentMethod != null ? fulfillmentMethod.getDisplayName() : "â€”";
     }
 
     /** Money value of the donation; 0 for in-kind donations. */

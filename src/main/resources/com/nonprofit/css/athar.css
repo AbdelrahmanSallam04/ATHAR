@@ -215,6 +215,19 @@
     -fx-font-size: 12px;
 }
 
+.sidebar-logout {
+    -fx-text-fill: rgba(255, 255, 255, 0.82);
+}
+
+.sidebar-logout:hover {
+    -fx-background-color: rgba(180, 35, 24, 0.35);
+    -fx-text-fill: white;
+}
+
+.sidebar-logout:hover .ikonli-font-icon {
+    -fx-icon-color: #FDA29B;
+}
+
 .topbar {
     -fx-background-color: -athar-surface;
     -fx-border-color: -athar-border;
@@ -698,6 +711,9 @@
     -fx-border-color: -athar-border;
     -fx-border-radius: 8px;
     -fx-background-radius: 8px;
+    -fx-selection-bar: #DCE6F7;
+    -fx-selection-bar-non-focused: -athar-info-bg;
+    -fx-selection-bar-text: -athar-navy;
 }
 
 .table-view .column-header-background {
@@ -711,6 +727,11 @@
     -fx-padding: 8px;
 }
 
+.table-view .table-cell {
+    -fx-text-fill: -athar-text;
+    -fx-alignment: CENTER_LEFT;
+}
+
 .table-row-cell {
     -fx-background-color: -athar-surface;
     -fx-border-color: transparent transparent -athar-surface-alt transparent;
@@ -720,8 +741,86 @@
     -fx-background-color: #FAFBFC;
 }
 
-.table-row-cell:hover {
+.table-row-cell:filled:hover {
     -fx-background-color: -athar-gold-light;
+}
+
+.table-row-cell:filled:selected,
+.table-row-cell:filled:selected:odd,
+.table-row-cell:filled:selected:hover {
+    -fx-background-color: -athar-info-bg;
+}
+
+.table-view:focused .table-row-cell:filled:selected,
+.table-view:focused .table-row-cell:filled:selected:odd,
+.table-view:focused .table-row-cell:filled:selected:hover {
+    -fx-background-color: #DCE6F7;
+}
+
+.table-row-cell:filled:selected .table-cell,
+.table-view:focused .table-row-cell:filled:selected .table-cell,
+.table-row-cell:filled:selected .table-cell .label,
+.table-view:focused .table-row-cell:filled:selected .table-cell .label {
+    -fx-text-fill: -athar-navy;
+}
+
+/* Preserve badge colors when their table row is selected */
+.table-row-cell:filled:selected .badge-success,
+.table-view:focused .table-row-cell:filled:selected .badge-success {
+    -fx-text-fill: -athar-success;
+}
+
+.table-row-cell:filled:selected .badge-warning,
+.table-view:focused .table-row-cell:filled:selected .badge-warning {
+    -fx-text-fill: -athar-warning;
+}
+
+.table-row-cell:filled:selected .badge-danger,
+.table-view:focused .table-row-cell:filled:selected .badge-danger {
+    -fx-text-fill: -athar-danger;
+}
+
+.table-row-cell:filled:selected .badge-info,
+.table-view:focused .table-row-cell:filled:selected .badge-info {
+    -fx-text-fill: -athar-info;
+}
+
+.table-row-cell:filled:selected .badge-gold,
+.table-view:focused .table-row-cell:filled:selected .badge-gold {
+    -fx-text-fill: -athar-gold-dark;
+}
+
+.table-row-cell:filled:selected .badge-neutral,
+.table-view:focused .table-row-cell:filled:selected .badge-neutral {
+    -fx-text-fill: -athar-muted;
+}
+
+/* ListView selection styling (consistent dark text on soft highlight) */
+.list-view {
+    -fx-background-color: -athar-surface;
+    -fx-border-color: -athar-border;
+    -fx-border-radius: 8px;
+    -fx-background-radius: 8px;
+    -fx-selection-bar: #DCE6F7;
+    -fx-selection-bar-non-focused: -athar-info-bg;
+    -fx-selection-bar-text: -athar-navy;
+}
+
+.list-view .list-cell {
+    -fx-text-fill: -athar-text;
+}
+
+.list-view .list-cell:filled:hover {
+    -fx-background-color: -athar-gold-light;
+    -fx-text-fill: -athar-navy;
+}
+
+.list-view .list-cell:filled:selected,
+.list-view .list-cell:filled:selected:hover,
+.list-view:focused .list-cell:filled:selected,
+.list-view:focused .list-cell:filled:selected:hover {
+    -fx-background-color: #DCE6F7;
+    -fx-text-fill: -athar-navy;
 }
 
 

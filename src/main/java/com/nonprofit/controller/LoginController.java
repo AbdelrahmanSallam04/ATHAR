@@ -1,6 +1,5 @@
 package com.nonprofit.controller;
 
-import com.nonprofit.model.Donor;
 import com.nonprofit.model.User;
 import com.nonprofit.service.AuthService;
 import com.nonprofit.util.UserSession;
@@ -45,6 +44,7 @@ public class LoginController {
 
     // Signup pane
     @FXML private VBox signupPane;
+    @FXML private ComboBox<String> signupRoleCombo;
     @FXML private TextField signupNameField;
     @FXML private TextField signupContactField;
     @FXML private PasswordField signupPasswordField;
@@ -61,6 +61,8 @@ public class LoginController {
     @FXML
     private void initialize() {
         loadLogo();
+        signupRoleCombo.getItems().setAll("Donor", "Beneficiary", "Beneficiary Manager");
+        signupRoleCombo.setValue("Donor");
 
         // Bind error label visibility to non-empty text
         for (Label lbl : new Label[]{
@@ -162,12 +164,17 @@ public class LoginController {
         signupButton.setDisable(true);
         signupButton.setText("Creating account…");
 
+        String selectedRole = signupRoleCombo.getValue();
+        String roleCode = switch (selectedRole != null ? selectedRole : "Donor") {
+            case "Beneficiary" -> "BENEFICIARY";
+            case "Beneficiary Manager" -> "BENEFICIARY_MANAGER";
+            default -> "DONOR";
+        };
+
         Task<User> task = new Task<>() {
             @Override
             protected User call() {
-                // Register the new donor
-                authService.registerUser(name, contact, pass, "DONOR", null, null);
-                // Then authenticate to get the authenticated user
+                authService.registerUser(name, contact, pass, roleCode, null, null);
                 return authService.authenticate(contact, pass);
             }
         };
@@ -192,15 +199,7 @@ public class LoginController {
      * Stores the authenticated user in {@link UserSession} and opens the main shell.
      */
     private void storeSessionAndProceed(User user) {
-        if (user instanceof Donor donor) {
-            UserSession.setCurrentDonor(donor);
-        } else {
-            Donor donor = new Donor(user.getName(), user.getContactInfo());
-            donor.setId(user.getId());
-            donor.setRole(user.getRole());
-            UserSession.setCurrentDonor(donor);
-        }
-
+        UserSession.setCurrentUser(user);
         Platform.runLater(this::openShell);
     }
 
@@ -221,9 +220,16 @@ public class LoginController {
             stage.setHeight(768);
         } catch (Exception ex) {
             ex.printStackTrace();
-            loginGeneralError.setText("Could not open the dashboard: " + ex.getMessage());
+            String msg = "Could not open the dashboard: " + ex.getMessage();
+            if (signupPane.isVisible()) {
+                signupGeneralError.setText(msg);
+            } else {
+                loginGeneralError.setText(msg);
+            }
             loginButton.setDisable(false);
             loginButton.setText("Sign In");
+            signupButton.setDisable(false);
+            signupButton.setText("Create Account");
         }
     }
 

@@ -1,4 +1,4 @@
-package com.nonprofit.model;
+package com.nonprofit.model.enums;
 
 public enum FulfillmentMethod {
     OFFICE_DROPOFF("Office Drop-off"),

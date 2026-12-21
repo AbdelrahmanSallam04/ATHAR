@@ -1,11 +1,13 @@
 package com.nonprofit.pattern.template.donation;
 
 import com.nonprofit.model.ClothingItem;
-import com.nonprofit.model.FulfillmentMethod;
+import com.nonprofit.model.enums.FulfillmentMethod;
 import com.nonprofit.model.Receipt;
 import jakarta.persistence.*;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Concrete class of the Template Method pattern: a clothes donation.
@@ -32,7 +34,7 @@ public class ClothesDonation extends Donation {
     }
 
     public int getTotalItemsCount() {
-        return items.stream().mapToInt(ClothingItem::getQuantity).sum();
+        return items != null ? items.size() : 0;
     }
 
     // ----- Template Method steps -----
@@ -67,10 +69,15 @@ public class ClothesDonation extends Donation {
     }
 
     private String describeItems() {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        for (ClothingItem item : items) {
+            counts.merge(item.getSummary(), 1, Integer::sum);
+        }
         StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < items.size(); i++) {
-            if (i > 0) sb.append(", ");
-            sb.append(items.get(i).getDescription());
+        int i = 0;
+        for (Map.Entry<String, Integer> entry : counts.entrySet()) {
+            if (i++ > 0) sb.append(", ");
+            sb.append(entry.getValue()).append("x ").append(entry.getKey());
         }
         return sb.toString();
     }
