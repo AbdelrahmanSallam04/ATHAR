@@ -9,19 +9,11 @@
       spacing="18">
 
     <!-- Header -->
-    <HBox alignment="CENTER_LEFT" spacing="12">
-        <VBox spacing="3" HBox.hgrow="ALWAYS">
-            <Label text="Beneficiary Management" styleClass="h2"/>
-            <Label text="Review requests, manage beneficiaries, verify incoming donations, and generate impact reports."
-                   styleClass="caption"/>
-        </VBox>
-        <Button fx:id="undoBtn" text="Undo Last Action" styleClass="btn-secondary" onAction="#onUndo" disable="true">
-            <graphic><FontIcon iconLiteral="mdi2u-undo" iconSize="16"/></graphic>
-        </Button>
-        <Button text="Refresh" styleClass="btn-primary" onAction="#onRefresh">
-            <graphic><FontIcon iconLiteral="mdi2r-refresh" iconSize="16"/></graphic>
-        </Button>
-    </HBox>
+    <VBox spacing="3">
+        <Label text="Beneficiary Management" styleClass="h2"/>
+        <Label text="Review requests, update need statuses, manage beneficiaries, verify incoming donations, and generate impact reports."
+               styleClass="caption"/>
+    </VBox>
 
     <!-- Summary Metrics -->
     <HBox spacing="16">
@@ -76,20 +68,19 @@
     <!-- =================================================================== -->
     <HBox fx:id="requestsPane" spacing="16" alignment="TOP_LEFT">
 
-        <!-- Left: Searchable Requests Queue + Approve/Reject -->
+        <!-- Left: Searchable Requests Queue + Status Change -->
         <VBox styleClass="card" spacing="12" HBox.hgrow="ALWAYS">
             <HBox alignment="CENTER_LEFT" spacing="10">
                 <VBox spacing="2">
                     <Label text="All Beneficiary Requests" styleClass="card-title"/>
-                    <Label text="Step 1: Approve or Reject a PENDING request. Step 2: Fulfill APPROVED requests on the right."
+                    <Label text="Select any request to change its status, or fulfill APPROVED requests on the right."
                            styleClass="caption"/>
                 </VBox>
                 <Region HBox.hgrow="ALWAYS"/>
-                <Button fx:id="approveNeedBtn" text="Approve" styleClass="btn-primary" onAction="#onApproveNeed" disable="true">
+                <ComboBox fx:id="changeStatusCombo" prefWidth="135" promptText="Set status..." disable="true"/>
+                <Button fx:id="updateStatusBtn" text="Change Status" styleClass="btn-primary"
+                        onAction="#onChangeNeedStatus" disable="true">
                     <graphic><FontIcon iconLiteral="mdi2c-check-circle-outline" iconSize="16"/></graphic>
-                </Button>
-                <Button fx:id="rejectNeedBtn" text="Reject" styleClass="btn-danger" onAction="#onRejectNeed" disable="true">
-                    <graphic><FontIcon iconLiteral="mdi2c-close-circle-outline" iconSize="16"/></graphic>
                 </Button>
             </HBox>
 

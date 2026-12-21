@@ -33,7 +33,7 @@ import java.util.List;
 
 /**
  * Controller for beneficiary-management.fxml.
- * Tabbed workspace with search on all lists, two-step Approve -> Fulfill (Command + Undo),
+ * Tabbed workspace with search on all lists, flexible need status transitions + fulfillment (Command),
  * In-Kind donation intake, and Single + All-Beneficiaries Impact Reports (Decorator).
  */
 public class BeneficiaryManagementController {
@@ -41,7 +41,6 @@ public class BeneficiaryManagementController {
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private static final String ALL_FILTER = "All";
 
-    @FXML private Button undoBtn;
     @FXML private Label availableFundsLabel;
     @FXML private Label incomingDonationsLabel;
     @FXML private Label openNeedsLabel;
@@ -62,8 +61,8 @@ public class BeneficiaryManagementController {
     // Tab 1: Requests & Fulfillment
     @FXML private TextField requestSearchField;
     @FXML private ComboBox<String> requestStatusFilter;
-    @FXML private Button approveNeedBtn;
-    @FXML private Button rejectNeedBtn;
+    @FXML private ComboBox<NeedStatus> changeStatusCombo;
+    @FXML private Button updateStatusBtn;
     @FXML private TableView<Need> needsTable;
     @FXML private TableColumn<Need, String> needBenCol;
     @FXML private TableColumn<Need, String> needCatCol;
@@ -176,6 +175,16 @@ public class BeneficiaryManagementController {
         requestStatusFilter.valueProperty().addListener((obs, o, n) -> applyRequestFilter());
         requestSearchField.textProperty().addListener((obs, o, n) -> applyRequestFilter());
 
+        changeStatusCombo.getItems().setAll(NeedStatus.PENDING, NeedStatus.APPROVED, NeedStatus.REJECTED);
+        changeStatusCombo.setButtonCell(new ListCell<>() {
+            @Override
+            protected void updateItem(NeedStatus item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? "Set status..." : item.name());
+            }
+        });
+        changeStatusCombo.valueProperty().addListener((obs, o, n) -> updateStatusButtonState());
+
         beneficiarySearchField.textProperty().addListener((obs, o, n) -> applyBeneficiaryFilter());
         incomingSearchField.textProperty().addListener((obs, o, n) -> applyIncomingFilter());
 
@@ -284,7 +293,7 @@ public class BeneficiaryManagementController {
     private void configureSelectionListeners() {
         needsTable.getSelectionModel().selectedItemProperty().addListener((obs, o, newVal) -> {
             selectedNeed = newVal;
-            updateNeedActionButtons();
+            syncStatusControls();
             updateFulfillmentPane();
         });
 
@@ -333,8 +342,7 @@ public class BeneficiaryManagementController {
 
             refreshFundBalance();
             refreshGlobalStats();
-            refreshUndoState();
-            updateNeedActionButtons();
+            syncStatusControls();
             updateFulfillmentPane();
         } catch (Exception e) {
             feedbackLabel.setText("Failed to load data: " + e.getMessage());
@@ -426,14 +434,26 @@ public class BeneficiaryManagementController {
         }
     }
 
-    private void refreshUndoState() {
-        undoBtn.setDisable(service.getCommandHistory().isEmpty());
+    private void syncStatusControls() {
+        if (selectedNeed == null) {
+            changeStatusCombo.setValue(null);
+            changeStatusCombo.setDisable(true);
+            updateStatusBtn.setDisable(true);
+            return;
+        }
+        changeStatusCombo.setDisable(false);
+        if (selectedNeed.getStatus() != NeedStatus.COVERED) {
+            changeStatusCombo.setValue(selectedNeed.getStatus());
+        } else {
+            changeStatusCombo.setValue(null);
+        }
+        updateStatusButtonState();
     }
 
-    private void updateNeedActionButtons() {
-        boolean isPending = selectedNeed != null && selectedNeed.getStatus() == NeedStatus.PENDING;
-        approveNeedBtn.setDisable(!isPending);
-        rejectNeedBtn.setDisable(!isPending);
+    private void updateStatusButtonState() {
+        NeedStatus picked = changeStatusCombo.getValue();
+        boolean canApply = selectedNeed != null && picked != null && picked != selectedNeed.getStatus();
+        updateStatusBtn.setDisable(!canApply);
     }
 
     private void updateFulfillmentPane() {
@@ -467,10 +487,10 @@ public class BeneficiaryManagementController {
 
         String benName = selectedNeed.getBeneficiary() != null ? selectedNeed.getBeneficiary().getName() + " — " : "";
         String statusNote = switch (selectedNeed.getStatus()) {
-            case PENDING -> " (PENDING — click Approve first)";
+            case PENDING -> " (PENDING — change status to APPROVED first)";
             case APPROVED -> " (APPROVED — select stock/funds and click Fulfill Request)";
-            case COVERED -> " (already COVERED)";
-            case REJECTED -> " (REJECTED)";
+            case COVERED -> " (COVERED — change status above to reopen and return allocated aid)";
+            case REJECTED -> " (REJECTED — change status above to reopen)";
         };
         fulfillNeedHint.setText(benName + selectedNeed.getSummary() + statusNote);
     }
@@ -595,43 +615,35 @@ public class BeneficiaryManagementController {
         }
     }
 
-    // ─── Manager Actions (Two-Step Command Pattern) ──────────────────────────
+    // ─── Manager Actions (Command Pattern) ───────────────────────────────────
 
     @FXML
-    private void onApproveNeed() {
+    private void onChangeNeedStatus() {
         feedbackLabel.setText("");
         if (selectedNeed == null) return;
-        try {
-            service.approveNeed(selectedNeed.getBeneficiary(), selectedNeed);
-            needsTable.refresh();
-            beneficiariesTable.refresh();
-            refreshGlobalStats();
-            refreshUndoState();
-            updateNeedActionButtons();
-            updateFulfillmentPane();
-            Toast.success(approveNeedBtn, "Request approved — ready for fulfillment.");
-        } catch (Exception e) {
-            feedbackLabel.setText(e.getMessage());
-            Toast.error(approveNeedBtn, "Could not approve request.");
-        }
-    }
+        NeedStatus target = changeStatusCombo.getValue();
+        if (target == null || target == selectedNeed.getStatus()) return;
 
-    @FXML
-    private void onRejectNeed() {
-        feedbackLabel.setText("");
-        if (selectedNeed == null) return;
         try {
-            service.rejectNeed(selectedNeed.getBeneficiary(), selectedNeed);
+            boolean revertedFulfillment = service.changeNeedStatus(
+                    selectedNeed.getBeneficiary(), selectedNeed, target);
+            if (revertedFulfillment) {
+                refreshFundBalance();
+            }
             needsTable.refresh();
             beneficiariesTable.refresh();
+            refreshSelectedBeneficiaryReceived(beneficiariesTable.getSelectionModel().getSelectedItem());
             refreshGlobalStats();
-            refreshUndoState();
-            updateNeedActionButtons();
+            syncStatusControls();
             updateFulfillmentPane();
-            Toast.success(rejectNeedBtn, "Request rejected.");
+
+            String msg = revertedFulfillment
+                    ? "Status changed to " + target + " (allocated aid returned to fund/stock)."
+                    : "Request status changed to " + target + ".";
+            Toast.success(updateStatusBtn, msg);
         } catch (Exception e) {
             feedbackLabel.setText(e.getMessage());
-            Toast.error(rejectNeedBtn, "Could not reject request.");
+            Toast.error(updateStatusBtn, "Could not update status.");
         }
     }
 
@@ -664,30 +676,12 @@ public class BeneficiaryManagementController {
             beneficiariesTable.refresh();
             refreshSelectedBeneficiaryReceived(beneficiariesTable.getSelectionModel().getSelectedItem());
             refreshGlobalStats();
-            refreshUndoState();
-            updateNeedActionButtons();
+            syncStatusControls();
             updateFulfillmentPane();
             Toast.success(fulfillBtn, "Request fulfilled successfully.");
         } catch (Exception e) {
             feedbackLabel.setText(e.getMessage());
             Toast.error(fulfillBtn, "Fulfillment failed.");
-        }
-    }
-
-    @FXML
-    private void onUndo() {
-        feedbackLabel.setText("");
-        try {
-            String undone = service.undoLastAction();
-            if (undone == null) {
-                Toast.error(undoBtn, "Nothing to undo.");
-                return;
-            }
-            loadData();
-            Toast.success(undoBtn, "Undid: " + undone);
-        } catch (Exception e) {
-            feedbackLabel.setText("Undo failed: " + e.getMessage());
-            Toast.error(undoBtn, "Undo failed.");
         }
     }
 
@@ -726,11 +720,6 @@ public class BeneficiaryManagementController {
         );
         allReportOutputArea.setText(report);
         Toast.success(generateAllReportBtn, "Generated report for all " + allBeneficiariesMaster.size() + " beneficiaries.");
-    }
-
-    @FXML
-    private void onRefresh() {
-        loadData();
     }
 
     // ─── Helpers ──────────────────────────────────────────────────────────────
