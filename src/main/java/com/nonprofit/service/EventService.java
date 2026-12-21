@@ -2,95 +2,70 @@ package com.nonprofit.service;
 
 import com.nonprofit.model.Event;
 import com.nonprofit.model.Fundraiser;
-import com.nonprofit.model.OutreachProgram;
-import com.nonprofit.model.Workshop;
+import com.nonprofit.model.enums.EventStatus;
+import com.nonprofit.pattern.factory.event.EventCreator;
 import com.nonprofit.pattern.observer.AnnouncementPostObserver;
+import com.nonprofit.repository.EventRepository;
 import com.nonprofit.service.CommunicationService.Audience;
 
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Comparator;
 import java.util.Date;
-import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Event manager's actions: create, publish and cancel events.
  *
- * Temporary, in memory only: events are not saved to the database yet and are lost when
- * the app closes. The Events module will replace this with the database mapping, the
- * Factory Method creators and the State pattern (which will own the status below).
+ * Events and their status are saved in the database through {@link EventRepository}.
+ * The status is a simple enum until the State pattern takes it over.
  *
- * Observer: every new event gets an AnnouncementPostObserver as its post observer.
+ * Factory Method: this class never names a concrete event type. The screen passes an
+ * EventCreator (Fundraiser / Workshop / OutreachProgram creator), which builds the event.
+ *
+ * Observer: every event gets an AnnouncementPostObserver as its post observer.
+ * Observers are not saved, so they are attached again whenever events are loaded.
  * Creating an event announces it to volunteers; publishing announces it to volunteers
  * and donors. Managers never receive these announcements.
  */
 public class EventService {
 
-    public static final String TYPE_FUNDRAISER = "Fundraiser";
-    public static final String TYPE_WORKSHOP = "Workshop";
-    public static final String TYPE_OUTREACH = "Outreach program";
+    private final EventRepository eventRepository = new EventRepository();
 
-    /** Simple status until the State pattern is added. */
-    public enum Status { DRAFT, PUBLISHED, CANCELLED }
-
-    // Shared by every screen while the app runs
-    private static final List<Event> EVENTS = new ArrayList<>();
-    private static final Map<Event, Status> STATUS = new IdentityHashMap<>();
-
-    /** Fields from the create-event form; only the ones for the chosen type are used. */
-    public record EventForm(String type, String name, Date date, String location, int capacity,
-                            Double targetAmount, String instructor, String materials, String targetArea) {
+    /** All events from the database, soonest first, each with its announcer attached. */
+    public List<Event> getEvents() {
+        List<Event> events = new ArrayList<>(eventRepository.findAll());
+        events.sort(Comparator.comparing(Event::getDate));
+        for (Event event : events) {
+            attachAnnouncer(event);
+        }
+        return events;
     }
 
-    public synchronized List<Event> getEvents() {
-        List<Event> sorted = new ArrayList<>(EVENTS);
-        sorted.sort((a, b) -> a.getDate().compareTo(b.getDate()));
-        return Collections.unmodifiableList(sorted);
-    }
-
-    public synchronized Status getStatus(Event event) {
-        return STATUS.getOrDefault(event, Status.DRAFT);
+    /** Published fundraisers, soonest first: the ones donors can give money towards. */
+    public List<Fundraiser> getOpenFundraisers() {
+        List<Fundraiser> open = new ArrayList<>();
+        for (Event event : getEvents()) {
+            if (event instanceof Fundraiser fundraiser && event.getStatus() == EventStatus.PUBLISHED) {
+                open.add(fundraiser);
+            }
+        }
+        return open;
     }
 
     /**
-     * Creates the event as a draft and attaches the announcer (Observer).
+     * Creates the event as a draft, attaches the announcer (Observer) and saves it.
+     * The creator decides which concrete event is built (Factory Method).
      *
      * @throws IllegalArgumentException if a required field is missing or invalid
      */
-    public synchronized Event createEvent(EventForm form) {
-        String name = required(form.name(), "Event name is required.");
-        String location = required(form.location(), "Location is required.");
-        if (form.date() == null) {
-            throw new IllegalArgumentException("Choose the event date and time.");
+    public Event createEvent(EventCreator creator, String name, Date date, String location, int capacity) {
+        if (creator == null) {
+            throw new IllegalArgumentException("Choose the event type.");
         }
-        if (form.date().before(new Date())) {
-            throw new IllegalArgumentException("The event date must be in the future.");
-        }
-        if (form.capacity() < 1) {
-            throw new IllegalArgumentException("Capacity must be at least 1.");
-        }
-
-        Event event = switch (form.type() == null ? "" : form.type()) {
-            case TYPE_FUNDRAISER -> {
-                if (form.targetAmount() == null || form.targetAmount() <= 0) {
-                    throw new IllegalArgumentException("Enter a target amount greater than 0.");
-                }
-                yield new Fundraiser(name, form.date(), location, form.capacity(), form.targetAmount());
-            }
-            case TYPE_WORKSHOP -> new Workshop(name, form.date(), location, form.capacity(),
-                    required(form.instructor(), "Instructor is required for a workshop."),
-                    form.materials() == null ? "" : form.materials().trim());
-            case TYPE_OUTREACH -> new OutreachProgram(name, form.date(), location, form.capacity(),
-                    required(form.targetArea(), "Target area is required for an outreach program."));
-            default -> throw new IllegalArgumentException("Choose the event type.");
-        };
-
-        // Observer: while the event is a draft, its announcements go to volunteers only
-        event.setPostObservers(new AnnouncementPostObserver(Audience.VOLUNTEERS));
-        EVENTS.add(event);
-        STATUS.put(event, Status.DRAFT);
-        return event;
+        Event event = creator.planEvent(name, date, location, capacity);
+        event.setStatus(EventStatus.DRAFT);
+        attachAnnouncer(event);
+        return eventRepository.save(event);
     }
 
     /**
@@ -104,13 +79,11 @@ public class EventService {
 
     /** Publishes a draft: from now on its announcements reach volunteers and donors. */
     public void publish(Event event) {
-        synchronized (this) {
-            if (getStatus(event) != Status.DRAFT) {
-                throw new IllegalStateException("Only draft events can be published.");
-            }
-            STATUS.put(event, Status.PUBLISHED);
-            event.setPostObservers(new AnnouncementPostObserver(Audience.VOLUNTEERS_AND_DONORS));
+        if (event.getStatus() != EventStatus.DRAFT) {
+            throw new IllegalStateException("Only draft events can be published.");
         }
+        changeStatus(event, EventStatus.PUBLISHED);
+        attachAnnouncer(event);
         event.notifyPostObservers("Registration is now open!");
     }
 
@@ -120,13 +93,33 @@ public class EventService {
      */
     public void cancel(Event event, String reason) {
         String why = required(reason, "Give a reason for the cancellation.");
-        synchronized (this) {
-            if (getStatus(event) == Status.CANCELLED) {
-                throw new IllegalStateException("This event is already cancelled.");
-            }
-            STATUS.put(event, Status.CANCELLED);
+        if (event.getStatus() == EventStatus.CANCELLED) {
+            throw new IllegalStateException("This event is already cancelled.");
         }
+        changeStatus(event, EventStatus.CANCELLED);
         event.notifyPostObservers("This event has been cancelled. " + why);
+    }
+
+    /** Saves the new status; if saving fails the event keeps its old status and nobody is notified. */
+    private void changeStatus(Event event, EventStatus newStatus) {
+        EventStatus oldStatus = event.getStatus();
+        event.setStatus(newStatus);
+        try {
+            eventRepository.update(event);
+        } catch (RuntimeException e) {
+            event.setStatus(oldStatus);
+            throw e;
+        }
+    }
+
+    /**
+     * Observer: drafts are announced to volunteers only; published events (and the
+     * cancellation of a published event) to volunteers and donors.
+     */
+    private static void attachAnnouncer(Event event) {
+        Audience audience = event.getStatus() == EventStatus.DRAFT
+                ? Audience.VOLUNTEERS : Audience.VOLUNTEERS_AND_DONORS;
+        event.setPostObservers(new AnnouncementPostObserver(audience));
     }
 
     private static String required(String value, String message) {

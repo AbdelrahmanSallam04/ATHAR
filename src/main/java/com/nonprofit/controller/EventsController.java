@@ -1,8 +1,12 @@
 package com.nonprofit.controller;
 
 import com.nonprofit.model.Event;
+import com.nonprofit.model.enums.EventStatus;
+import com.nonprofit.pattern.factory.event.EventCreator;
+import com.nonprofit.pattern.factory.event.FundraiserCreator;
+import com.nonprofit.pattern.factory.event.OutreachProgramCreator;
+import com.nonprofit.pattern.factory.event.WorkshopCreator;
 import com.nonprofit.service.EventService;
-import com.nonprofit.service.EventService.Status;
 import com.nonprofit.view.Toast;
 import javafx.collections.FXCollections;
 import javafx.concurrent.Task;
@@ -31,6 +35,8 @@ import java.util.function.Consumer;
 
 /**
  * Controller for events.fxml (event manager): create, publish and cancel events.
+ * Acts as the "Application" of the event Factory Method: it is the only place that
+ * picks a concrete EventCreator, based on the event type the manager chose.
  */
 public class EventsController {
 
@@ -38,6 +44,10 @@ public class EventsController {
     private static final String SHOW_DRAFTS = "Drafts";
     private static final String SHOW_PUBLISHED = "Published";
     private static final String SHOW_CANCELLED = "Cancelled";
+
+    private static final String TYPE_FUNDRAISER = "Fundraiser";
+    private static final String TYPE_WORKSHOP = "Workshop";
+    private static final String TYPE_OUTREACH = "Outreach program";
 
     @FXML private Label totalLabel;
     @FXML private Label draftLabel;
@@ -49,30 +59,54 @@ public class EventsController {
 
     private final EventService eventService = new EventService();
 
+    /** Events last loaded from the database; the status filter only re-renders these. */
+    private List<Event> loadedEvents = List.of();
+
     @FXML
     private void initialize() {
         statusFilter.setItems(FXCollections.observableArrayList(SHOW_ALL, SHOW_DRAFTS, SHOW_PUBLISHED, SHOW_CANCELLED));
         statusFilter.getSelectionModel().select(SHOW_ALL);
-        statusFilter.valueProperty().addListener((obs, was, is) -> showEvents());
+        statusFilter.valueProperty().addListener((obs, was, is) -> renderEvents());
         showEvents();
     }
 
     // ---------- List ----------
 
+    /** Reloads the events from the database (off the UI thread), then shows them. */
     private void showEvents() {
-        List<Event> events = eventService.getEvents();
+        Task<List<Event>> task = new Task<>() {
+            @Override
+            protected List<Event> call() {
+                return eventService.getEvents();
+            }
+        };
+        task.setOnSucceeded(e -> {
+            loadedEvents = task.getValue();
+            renderEvents();
+        });
+        task.setOnFailed(e -> {
+            task.getException().printStackTrace();
+            Toast.error(eventList, "Events could not be loaded. Check your connection and try again.");
+        });
+        Thread worker = new Thread(task, "events-loader");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private void renderEvents() {
+        List<Event> events = loadedEvents;
         totalLabel.setText(String.valueOf(events.size()));
-        draftLabel.setText(String.valueOf(events.stream().filter(e -> eventService.getStatus(e) == Status.DRAFT).count()));
-        publishedLabel.setText(String.valueOf(events.stream().filter(e -> eventService.getStatus(e) == Status.PUBLISHED).count()));
+        draftLabel.setText(String.valueOf(events.stream().filter(e -> e.getStatus() == EventStatus.DRAFT).count()));
+        publishedLabel.setText(String.valueOf(events.stream().filter(e -> e.getStatus() == EventStatus.PUBLISHED).count()));
 
         String filter = statusFilter.getValue();
         eventList.getChildren().clear();
         for (Event event : events) {
-            Status status = eventService.getStatus(event);
+            EventStatus status = event.getStatus();
             boolean show = SHOW_ALL.equals(filter)
-                    || (SHOW_DRAFTS.equals(filter) && status == Status.DRAFT)
-                    || (SHOW_PUBLISHED.equals(filter) && status == Status.PUBLISHED)
-                    || (SHOW_CANCELLED.equals(filter) && status == Status.CANCELLED);
+                    || (SHOW_DRAFTS.equals(filter) && status == EventStatus.DRAFT)
+                    || (SHOW_PUBLISHED.equals(filter) && status == EventStatus.PUBLISHED)
+                    || (SHOW_CANCELLED.equals(filter) && status == EventStatus.CANCELLED);
             if (show) {
                 eventList.getChildren().add(eventRow(event, status));
             }
@@ -85,7 +119,7 @@ public class EventsController {
                 : "No events with this status.");
     }
 
-    private Node eventRow(Event event, Status status) {
+    private Node eventRow(Event event, EventStatus status) {
         // Calendar-style date block
         Label month = new Label(new SimpleDateFormat("MMM", Locale.ENGLISH).format(event.getDate()).toUpperCase());
         month.getStyleClass().add("event-date-month");
@@ -114,14 +148,14 @@ public class EventsController {
 
         HBox actions = new HBox(8);
         actions.setAlignment(Pos.CENTER_RIGHT);
-        if (status == Status.DRAFT) {
+        if (status == EventStatus.DRAFT) {
             Button publish = new Button("Publish");
             publish.setGraphic(new FontIcon("mdi2b-bullhorn-outline"));
             publish.getStyleClass().add("btn-primary");
             publish.setOnAction(e -> confirmPublish(event, publish));
             actions.getChildren().add(publish);
         }
-        if (status != Status.CANCELLED) {
+        if (status != EventStatus.CANCELLED) {
             Button cancel = new Button("Cancel event");
             cancel.getStyleClass().add("btn-ghost");
             cancel.setOnAction(e -> confirmCancel(event, status, cancel));
@@ -130,7 +164,7 @@ public class EventsController {
 
         HBox row = new HBox(dateBox, info, actions);
         row.getStyleClass().add("event-row");
-        if (status == Status.CANCELLED) {
+        if (status == EventStatus.CANCELLED) {
             row.getStyleClass().add("cancelled");
         }
         return row;
@@ -143,7 +177,7 @@ public class EventsController {
         return label;
     }
 
-    private static Label statusBadge(Status status) {
+    private static Label statusBadge(EventStatus status) {
         return switch (status) {
             case DRAFT -> badge("Draft", "badge-warning");
             case PUBLISHED -> badge("Published", "badge-success");
@@ -178,13 +212,13 @@ public class EventsController {
         }, "The event could not be published. Please try again.");
     }
 
-    private void confirmCancel(Event event, Status status, Button source) {
+    private void confirmCancel(Event event, EventStatus status, Button source) {
         TextField reason = new TextField();
         reason.setPromptText("e.g. Bad weather forecast");
         Label error = new Label();
         error.getStyleClass().add("error-text");
         error.setWrapText(true);
-        Label hint = new Label(status == Status.PUBLISHED
+        Label hint = new Label(status == EventStatus.PUBLISHED
                 ? "Volunteers and donors will be told that this event is cancelled, with your reason."
                 : "Volunteers were told about this event, so they will be told it is cancelled, with your reason.");
         hint.getStyleClass().add("caption");
@@ -231,8 +265,8 @@ public class EventsController {
     @FXML
     private void onCreateEvent() {
         ComboBox<String> type = new ComboBox<>(FXCollections.observableArrayList(
-                EventService.TYPE_FUNDRAISER, EventService.TYPE_WORKSHOP, EventService.TYPE_OUTREACH));
-        type.getSelectionModel().select(EventService.TYPE_FUNDRAISER);
+                TYPE_FUNDRAISER, TYPE_WORKSHOP, TYPE_OUTREACH));
+        type.getSelectionModel().select(TYPE_FUNDRAISER);
         type.setMaxWidth(Double.MAX_VALUE);
         TextField name = new TextField();
         name.setPromptText("e.g. Winter clothes drive");
@@ -272,9 +306,9 @@ public class EventsController {
         form.add(workshopFields, 0, 3, 2, 1);
         form.add(outreachFields, 0, 3, 2, 1);
         Runnable showTypeFields = () -> {
-            setShown(fundraiserFields, EventService.TYPE_FUNDRAISER.equals(type.getValue()));
-            setShown(workshopFields, EventService.TYPE_WORKSHOP.equals(type.getValue()));
-            setShown(outreachFields, EventService.TYPE_OUTREACH.equals(type.getValue()));
+            setShown(fundraiserFields, TYPE_FUNDRAISER.equals(type.getValue()));
+            setShown(workshopFields, TYPE_WORKSHOP.equals(type.getValue()));
+            setShown(outreachFields, TYPE_OUTREACH.equals(type.getValue()));
         };
         type.valueProperty().addListener((obs, was, is) -> showTypeFields.run());
         showTypeFields.run();
@@ -304,13 +338,18 @@ public class EventsController {
         dialog.getDialogPane().lookupButton(createType).addEventFilter(javafx.event.ActionEvent.ACTION, e -> {
             try {
                 capacity.commitValue();
-                EventService.EventForm data = new EventService.EventForm(
-                        type.getValue(), name.getText(), toDate(date.getValue(), time.getText()),
-                        location.getText(), capacity.getValue(), parseAmount(targetAmount.getText()),
+                Date when = toDate(date.getValue(), time.getText());
+                EventCreator creator = createEventCreator(type.getValue(), targetAmount.getText(),
                         instructor.getText(), materials.getText(), targetArea.getText());
-                created[0] = eventService.createEvent(data);
+                created[0] = eventService.createEvent(creator, name.getText(), when,
+                        location.getText(), capacity.getValue());
             } catch (IllegalArgumentException ex) {
                 error.setText(ex.getMessage());
+                e.consume();
+            } catch (RuntimeException ex) {
+                // Saving to the database failed: keep the dialog open so nothing typed is lost
+                ex.printStackTrace();
+                error.setText("The event could not be saved. Check your connection and try again.");
                 e.consume();
             }
         });
@@ -327,6 +366,19 @@ public class EventsController {
                     "“" + event.getName() + "” was created and announced to volunteers."),
                     "The event was created, but volunteers could not be notified.");
         });
+    }
+
+    /** Picks the concrete creator for the chosen event type (Factory Method). */
+    private static EventCreator createEventCreator(String type, String targetAmount,
+                                                   String instructor, String materials, String targetArea) {
+        if (TYPE_FUNDRAISER.equals(type)) {
+            return new FundraiserCreator(parseAmount(targetAmount));
+        } else if (TYPE_WORKSHOP.equals(type)) {
+            return new WorkshopCreator(instructor, materials);
+        } else if (TYPE_OUTREACH.equals(type)) {
+            return new OutreachProgramCreator(targetArea);
+        }
+        return null;
     }
 
     private static Date toDate(LocalDate day, String time) {
