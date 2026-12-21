@@ -17,6 +17,11 @@ import java.util.List;
  * Concrete events are created by an EventCreator (Fundraiser / Workshop / OutreachProgram
  * creators), which then fills in the shared details through {@link #setDetails}.
  * Saved in the "event" table; each subclass adds its own table (JOINED inheritance).
+ *
+ * Tickets: the event type decides which ticket it issues through {@link #createTicket(User)}
+ * (Fundraiser: DonorTicket, Workshop: BeneficiaryTicket, OutreachProgram: none). Only tickets
+ * that count toward capacity (not volunteer tickets) can make the event full; once it is full,
+ * people wait in the waiting list.
  * Still to come from the diagram: the State pattern fields and methods, tickets, tasks
  * and applications.
  *
@@ -57,6 +62,18 @@ public abstract class Event {
     @Column(name = "status", nullable = false, length = 20)
     protected EventStatus status = EventStatus.DRAFT;
 
+    /** Every ticket issued for this event (UML: Event *-- Ticket). */
+    @OneToMany(mappedBy = "event", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Ticket> tickets = new ArrayList<>();
+
+    /** People waiting for a place while the event is full, first come first served. */
+    @ManyToMany
+    @JoinTable(name = "event_waiting_list",
+            joinColumns = @JoinColumn(name = "event_id"),
+            inverseJoinColumns = @JoinColumn(name = "user_id"))
+    @OrderColumn(name = "position")
+    private List<User> waitingList = new ArrayList<>();
+
     // ---------- Observer (subject side) ----------
     // Not saved to the database: rebuild them when an event is loaded
     // (ticket holders -> addAttendee, accepted applications -> addAcceptedVolunteer).
@@ -80,6 +97,72 @@ public abstract class Event {
         this.location = location;
         this.capacity = capacity;
     }
+
+    // ---------- Tickets ----------
+
+    /**
+     * Factory method: issues this event type's ticket for the user, without adding it.
+     *
+     * @throws IllegalArgumentException if this kind of user cannot register for this event type
+     */
+    public abstract Ticket createTicket(User user);
+
+    /** True when the attendee tickets (volunteer tickets excluded) fill the capacity. */
+    public boolean isFull() {
+        return getAttendeeCount() >= capacity;
+    }
+
+    /** Number of tickets that take a place (volunteer tickets are not counted). */
+    public int getAttendeeCount() {
+        return (int) tickets.stream().filter(Ticket::countsTowardCapacity).count();
+    }
+
+    public int getPlacesLeft() {
+        return Math.max(0, capacity - getAttendeeCount());
+    }
+
+    public void addTicket(Ticket ticket) {
+        if (ticket != null && !tickets.contains(ticket)) {
+            ticket.setEvent(this);
+            tickets.add(ticket);
+        }
+    }
+
+    public void removeTicket(Ticket ticket) {
+        tickets.remove(ticket);
+    }
+
+    /** The user's ticket for this event, or null if they have none. */
+    public Ticket findTicketOf(User user) {
+        if (user == null || user.getId() == null) {
+            return null;
+        }
+        for (Ticket ticket : tickets) {
+            User holder = ticket.getHolder();
+            if (holder != null && user.getId().equals(holder.getId())) {
+                return ticket;
+            }
+        }
+        return null;
+    }
+
+    public void addToWaitingList(User user) {
+        if (user != null && !isWaiting(user)) {
+            waitingList.add(user);
+        }
+    }
+
+    /** Removes and returns the first person waiting, or null if nobody is waiting. */
+    public User pollWaitingList() {
+        return waitingList.isEmpty() ? null : waitingList.remove(0);
+    }
+
+    public boolean isWaiting(User user) {
+        return user != null && user.getId() != null
+                && waitingList.stream().anyMatch(u -> user.getId().equals(u.getId()));
+    }
+
+    // ---------- Observer ----------
 
     public void addAcceptedVolunteer(IEventObserver observer) {
         if (observer != null && !acceptedVolunteers.contains(observer)) {
@@ -178,6 +261,14 @@ public abstract class Event {
 
     public void setCapacity(int capacity) {
         this.capacity = capacity;
+    }
+
+    public List<Ticket> getTickets() {
+        return Collections.unmodifiableList(tickets);
+    }
+
+    public List<User> getWaitingList() {
+        return Collections.unmodifiableList(waitingList);
     }
 
     public List<IEventObserver> getAttendees() {

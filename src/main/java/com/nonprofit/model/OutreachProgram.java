@@ -21,6 +21,12 @@ public class OutreachProgram extends Event {
         this.targetArea = targetArea;
     }
 
+    /** Outreach programs are field work for an area: there is no attendee registration. */
+    @Override
+    public Ticket createTicket(User user) {
+        throw new IllegalArgumentException("Outreach programs have no attendee registration.");
+    }
+
     @Override
     public String getTypeLabel() {
         return "Outreach program";

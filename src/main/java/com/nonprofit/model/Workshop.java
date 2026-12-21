@@ -25,6 +25,15 @@ public class Workshop extends Event {
         this.materials = materials;
     }
 
+    /** Only beneficiaries attend workshops, with a free ticket. */
+    @Override
+    public Ticket createTicket(User user) {
+        if (!(user instanceof Beneficiary beneficiary)) {
+            throw new IllegalArgumentException("Only beneficiaries can register for a workshop.");
+        }
+        return new BeneficiaryTicket(this, beneficiary);
+    }
+
     @Override
     public String getTypeLabel() {
         return "Workshop";

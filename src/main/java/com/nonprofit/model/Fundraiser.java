@@ -11,6 +11,7 @@ import java.util.List;
  * Fundraiser event (UML: Fundraiser extends Event): raises money towards a target.
  * Product of the Factory Method: created by FundraiserCreator.
  * Money donations can be made towards it; each one raises {@link #amountRaised}.
+ * Donors attend with a paid DonorTicket priced at {@link #ticketPrice} plus tax.
  */
 @Entity
 @Table(name = "fundraiser")
@@ -18,6 +19,10 @@ public class Fundraiser extends Event {
 
     @Column(name = "target_amount", nullable = false)
     private double targetAmount;
+
+    /** Price of one attendee ticket, before tax. */
+    @Column(name = "ticket_price", nullable = false)
+    private double ticketPrice;
 
     @Column(name = "amount_raised", nullable = false)
     private double amountRaised;
@@ -30,8 +35,18 @@ public class Fundraiser extends Event {
     protected Fundraiser() {
     }
 
-    public Fundraiser(double targetAmount) {
+    public Fundraiser(double targetAmount, double ticketPrice) {
         this.targetAmount = targetAmount;
+        this.ticketPrice = ticketPrice;
+    }
+
+    /** Only donors attend fundraisers, with a paid ticket. */
+    @Override
+    public Ticket createTicket(User user) {
+        if (!(user instanceof Donor donor)) {
+            throw new IllegalArgumentException("Only donors can register for a fundraiser.");
+        }
+        return new DonorTicket(this, donor, ticketPrice);
     }
 
     /**
@@ -53,7 +68,8 @@ public class Fundraiser extends Event {
 
     @Override
     public String getDetails() {
-        return String.format("Target EGP %,.0f · raised EGP %,.0f", targetAmount, amountRaised);
+        return String.format("Target EGP %,.0f · raised EGP %,.0f · ticket EGP %,.0f",
+                targetAmount, amountRaised, ticketPrice);
     }
 
     public double getTargetAmount() {
@@ -62,6 +78,14 @@ public class Fundraiser extends Event {
 
     public void setTargetAmount(double targetAmount) {
         this.targetAmount = targetAmount;
+    }
+
+    public double getTicketPrice() {
+        return ticketPrice;
+    }
+
+    public void setTicketPrice(double ticketPrice) {
+        this.ticketPrice = ticketPrice;
     }
 
     public double getAmountRaised() {

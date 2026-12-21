@@ -283,6 +283,8 @@ public class EventsController {
         // Type-specific fields (UML: Fundraiser / Workshop / OutreachProgram)
         TextField targetAmount = new TextField();
         targetAmount.setPromptText("e.g. 50000");
+        TextField ticketPrice = new TextField();
+        ticketPrice.setPromptText("e.g. 300 (tax added on top)");
         TextField instructor = new TextField();
         TextField materials = new TextField();
         materials.setPromptText("Optional");
@@ -298,7 +300,9 @@ public class EventsController {
         addField(form, 1, 1, "Time *", time);
         addField(form, 2, 0, "Location *", location);
         addField(form, 2, 1, "Capacity *", capacity);
-        VBox fundraiserFields = field("Target amount (EGP) *", targetAmount);
+        HBox fundraiserFields = new HBox(16, field("Target amount (EGP) *", targetAmount),
+                field("Ticket price (EGP) *", ticketPrice));
+        fundraiserFields.getChildren().forEach(n -> HBox.setHgrow(n, Priority.ALWAYS));
         HBox workshopFields = new HBox(16, field("Instructor *", instructor), field("Materials", materials));
         workshopFields.getChildren().forEach(n -> HBox.setHgrow(n, Priority.ALWAYS));
         VBox outreachFields = field("Target area *", targetArea);
@@ -340,7 +344,7 @@ public class EventsController {
                 capacity.commitValue();
                 Date when = toDate(date.getValue(), time.getText());
                 EventCreator creator = createEventCreator(type.getValue(), targetAmount.getText(),
-                        instructor.getText(), materials.getText(), targetArea.getText());
+                        ticketPrice.getText(), instructor.getText(), materials.getText(), targetArea.getText());
                 created[0] = eventService.createEvent(creator, name.getText(), when,
                         location.getText(), capacity.getValue());
             } catch (IllegalArgumentException ex) {
@@ -369,10 +373,11 @@ public class EventsController {
     }
 
     /** Picks the concrete creator for the chosen event type (Factory Method). */
-    private static EventCreator createEventCreator(String type, String targetAmount,
+    private static EventCreator createEventCreator(String type, String targetAmount, String ticketPrice,
                                                    String instructor, String materials, String targetArea) {
         if (TYPE_FUNDRAISER.equals(type)) {
-            return new FundraiserCreator(parseAmount(targetAmount));
+            return new FundraiserCreator(parseAmount(targetAmount, "Target amount"),
+                    parseAmount(ticketPrice, "Ticket price"));
         } else if (TYPE_WORKSHOP.equals(type)) {
             return new WorkshopCreator(instructor, materials);
         } else if (TYPE_OUTREACH.equals(type)) {
@@ -394,14 +399,14 @@ public class EventsController {
         return Date.from(LocalDateTime.of(day, at).atZone(ZoneId.systemDefault()).toInstant());
     }
 
-    private static Double parseAmount(String text) {
+    private static Double parseAmount(String text, String fieldName) {
         if (text == null || text.isBlank()) {
             return null;
         }
         try {
             return Double.parseDouble(text.trim().replace(",", ""));
         } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Target amount must be a number.");
+            throw new IllegalArgumentException(fieldName + " must be a number.");
         }
     }
 
