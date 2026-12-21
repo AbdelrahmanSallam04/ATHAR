@@ -176,6 +176,44 @@ public class BeneficiaryRepository {
         }
     }
 
+    public void restoreInKindDonationStatus(Long donationId, DonationStatus restoredStatus,
+                                            List<Long> foodItemIdsToPending,
+                                            List<Long> clothingItemIdsToPending) {
+        Transaction tx = null;
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            tx = session.beginTransaction();
+            Donation donation = session.get(Donation.class, donationId);
+            if (donation != null && restoredStatus != null) {
+                donation.setStatus(restoredStatus);
+            }
+            if (foodItemIdsToPending != null) {
+                for (Long fid : foodItemIdsToPending) {
+                    FoodItem item = session.get(FoodItem.class, fid);
+                    if (item != null) {
+                        item.setStatus(ItemStatus.STILL_PENDING);
+                    }
+                }
+            }
+            if (clothingItemIdsToPending != null) {
+                for (Long cid : clothingItemIdsToPending) {
+                    ClothingItem item = session.get(ClothingItem.class, cid);
+                    if (item != null) {
+                        item.setStatus(ItemStatus.STILL_PENDING);
+                    }
+                }
+            }
+            tx.commit();
+        } catch (RuntimeException e) {
+            if (tx != null && tx.isActive()) {
+                try {
+                    tx.rollback();
+                } catch (Exception ignored) {
+                }
+            }
+            throw e;
+        }
+    }
+
     // â”€â”€â”€ Available Donated Stock Queries â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     public List<FoodItem> findAvailableFoodItems(FoodType foodType) {

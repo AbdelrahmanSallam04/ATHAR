@@ -15,9 +15,11 @@ import com.nonprofit.model.Need;
 import com.nonprofit.model.enums.NeedStatus;
 import com.nonprofit.model.OrganizationFund;
 import com.nonprofit.pattern.command.ApproveNeedCommand;
+import com.nonprofit.pattern.command.CancelDonationCommand;
 import com.nonprofit.pattern.command.ChangeNeedStatusCommand;
 import com.nonprofit.pattern.command.FulfillNeedCommand;
 import com.nonprofit.pattern.command.IManagerCommand;
+import com.nonprofit.pattern.command.ReceiveDonationCommand;
 import com.nonprofit.pattern.command.RejectNeedCommand;
 import com.nonprofit.pattern.decorator.BaseAllBeneficiariesReport;
 import com.nonprofit.pattern.decorator.BaseBeneficiaryReport;
@@ -88,12 +90,30 @@ public class BeneficiaryService {
         return repository.findIncomingInKindDonations();
     }
 
-    public void markDonationReceived(Long donationId) {
-        repository.markInKindDonationReceived(donationId);
+    public void markDonationReceived(Donation donation) {
+        if (donation == null || donation.getDonationId() == null) {
+            throw new IllegalArgumentException("Please select a valid incoming donation.");
+        }
+        manager.receiveDonation(donation);
+        try {
+            repository.markInKindDonationReceived(donation.getDonationId());
+        } catch (RuntimeException e) {
+            manager.undoLastAction();
+            throw e;
+        }
     }
 
-    public void cancelDonation(Long donationId) {
-        repository.cancelInKindDonation(donationId);
+    public void cancelDonation(Donation donation) {
+        if (donation == null || donation.getDonationId() == null) {
+            throw new IllegalArgumentException("Please select a valid incoming donation.");
+        }
+        manager.cancelDonation(donation);
+        try {
+            repository.cancelInKindDonation(donation.getDonationId());
+        } catch (RuntimeException e) {
+            manager.undoLastAction();
+            throw e;
+        }
     }
 
     public List<FoodItem> getAvailableFoodItems(FoodType filterType) {
@@ -340,6 +360,16 @@ public class BeneficiaryService {
             } else {
                 repository.updateNeedStatus(cmd.getNeed().getId(), cmd.getNeed().getStatus());
             }
+        } else if (last instanceof ReceiveDonationCommand cmd
+                && cmd.getDonation() != null && cmd.getDonation().getDonationId() != null) {
+            List<Long> foodIds = cmd.getActivatedFoodItems().stream().map(FoodItem::getId).toList();
+            List<Long> clothingIds = cmd.getActivatedClothingItems().stream().map(ClothingItem::getId).toList();
+            repository.restoreInKindDonationStatus(
+                    cmd.getDonation().getDonationId(), cmd.getDonation().getStatus(), foodIds, clothingIds);
+        } else if (last instanceof CancelDonationCommand cmd
+                && cmd.getDonation() != null && cmd.getDonation().getDonationId() != null) {
+            repository.restoreInKindDonationStatus(
+                    cmd.getDonation().getDonationId(), cmd.getDonation().getStatus(), List.of(), List.of());
         }
 
         return last.getDescription();

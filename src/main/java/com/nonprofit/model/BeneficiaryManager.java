@@ -1,13 +1,16 @@
 package com.nonprofit.model;
 
 import com.nonprofit.pattern.command.ApproveNeedCommand;
+import com.nonprofit.pattern.command.CancelDonationCommand;
 import com.nonprofit.pattern.command.ChangeNeedStatusCommand;
 import com.nonprofit.pattern.command.CommandInvoker;
 import com.nonprofit.pattern.command.FulfillNeedCommand;
+import com.nonprofit.pattern.command.ReceiveDonationCommand;
 import com.nonprofit.pattern.command.RejectNeedCommand;
 import com.nonprofit.model.enums.NeedStatus;
 import com.nonprofit.pattern.decorator.IAllBeneficiariesReport;
 import com.nonprofit.pattern.decorator.IBeneficiaryReport;
+import com.nonprofit.pattern.template.donation.Donation;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
@@ -75,6 +78,16 @@ public class BeneficiaryManager extends User {
     public void fulfillClothingNeed(Beneficiary beneficiary, ClothingNeed need, List<ClothingItem> items) {
         trackBeneficiary(beneficiary);
         getInvoker().executeCommand(FulfillNeedCommand.forClothing(need, items));
+    }
+
+    /** Marks an incoming in-kind donation as RECEIVED and its items AVAILABLE via {@link ReceiveDonationCommand}. */
+    public void receiveDonation(Donation donation) {
+        getInvoker().executeCommand(new ReceiveDonationCommand(donation));
+    }
+
+    /** Cancels an incoming in-kind donation via {@link CancelDonationCommand}. */
+    public void cancelDonation(Donation donation) {
+        getInvoker().executeCommand(new CancelDonationCommand(donation));
     }
 
     /** Generates an individual report using the provided {@link IBeneficiaryReport} decorator chain. */

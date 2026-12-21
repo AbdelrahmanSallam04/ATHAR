@@ -591,7 +591,7 @@ public class BeneficiaryManagementController {
         Donation selected = incomingDonationsTable.getSelectionModel().getSelectedItem();
         if (selected == null) return;
         try {
-            service.markDonationReceived(selected.getDonationId());
+            service.markDonationReceived(selected);
             refreshIncomingDonations();
             updateFulfillmentPane();
             Toast.success(markReceivedBtn, "Donation marked RECEIVED — items are now AVAILABLE.");
@@ -607,7 +607,7 @@ public class BeneficiaryManagementController {
         Donation selected = incomingDonationsTable.getSelectionModel().getSelectedItem();
         if (selected == null) return;
         try {
-            service.cancelDonation(selected.getDonationId());
+            service.cancelDonation(selected);
             refreshIncomingDonations();
             Toast.success(cancelDonationBtn, "Donation cancelled.");
         } catch (Exception e) {
