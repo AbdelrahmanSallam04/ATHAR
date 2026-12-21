@@ -3,12 +3,18 @@ package com.nonprofit.repository;
 import com.nonprofit.model.Event;
 import com.nonprofit.model.Ticket;
 import com.nonprofit.model.User;
+import com.nonprofit.model.enums.EventStatus;
 import com.nonprofit.util.HibernateUtil;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Data Access Object for Event entities (Fundraiser, Workshop, OutreachProgram).
@@ -27,6 +33,43 @@ public class EventRepository {
      */
     public void updateStatus(Event event) {
         inTransaction(session -> writeStatus(session, event));
+    }
+
+    /**
+     * Runs a State pattern action on the event (publish, register, cancel, ...), then saves
+     * what it changed in one transaction: the status, new / removed / attended tickets and the
+     * waiting list. If saving fails the error reaches the screen, which reloads the events.
+     */
+    public <T> T applyAndSave(Event event, Supplier<T> action) {
+        List<Ticket> before = new ArrayList<>(event.getTickets());
+        Set<Ticket> attendedBefore = Collections.newSetFromMap(new IdentityHashMap<>());
+        before.stream().filter(Ticket::isAttended).forEach(attendedBefore::add);
+
+        T result = action.get();
+
+        List<Ticket> after = event.getTickets();
+        List<Ticket> issued = after.stream().filter(t -> !containsSame(before, t)).toList();
+        List<Ticket> cancelled = before.stream().filter(t -> !containsSame(after, t)).toList();
+        List<Ticket> attended = after.stream()
+                .filter(t -> t.isAttended() && !attendedBefore.contains(t) && t.getTicketId() != null).toList();
+        saveStateChanges(event, issued, cancelled, attended);
+        return result;
+    }
+
+    private static boolean containsSame(List<Ticket> tickets, Ticket ticket) {
+        return tickets.stream().anyMatch(t -> t == ticket);
+    }
+
+    /**
+     * Events that still hold a slot in the schedule: not cancelled and not completed.
+     * Loaded without their collections (the scheduler only needs date and location).
+     */
+    public List<Event> findScheduled() {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            return session.createQuery("from Event e where e.status in :active", Event.class)
+                    .setParameter("active", List.of(EventStatus.DRAFT, EventStatus.OPEN, EventStatus.FULL, EventStatus.ONGOING))
+                    .getResultList();
+        }
     }
 
     /**
