@@ -16,6 +16,10 @@ public class Donor extends User {
     @OneToMany(mappedBy = "donor", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Donation> donationHistory = new ArrayList<>();
 
+    /** Paid fundraiser tickets this donor holds (read-only side; tickets are saved through their event). */
+    @OneToMany(mappedBy = "donor")
+    private List<DonorTicket> tickets = new ArrayList<>();
+
     public Donor() {
         super();
         setRole("DONOR");
@@ -35,6 +39,11 @@ public class Donor extends User {
     public void makeDonation(Donation donation) {
         donation.setDonor(this);
         donationHistory.add(donation);
+    }
+
+    /** Loaded lazily: read it inside an open session. */
+    public List<DonorTicket> getTickets() {
+        return tickets;
     }
 
     public List<Donation> getDonationHistory() {

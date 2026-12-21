@@ -25,6 +25,10 @@ public class Volunteer extends User {
     @Column(name = "preference")
     private List<String> preferences = new ArrayList<>();
 
+    /** Staff tickets for the events this volunteer works at (read-only side; tickets are saved through their event). */
+    @OneToMany(mappedBy = "volunteer")
+    private List<VolunteerTicket> tickets = new ArrayList<>();
+
     public Volunteer() {
         super();
         setRole("VOLUNTEER");
@@ -33,6 +37,11 @@ public class Volunteer extends User {
     public Volunteer(String name, String contactInfo, String passwordHash) {
         super(name, contactInfo, passwordHash, "VOLUNTEER");
         this.volunteerHours = 0;
+    }
+
+    /** Loaded lazily: read it inside an open session. */
+    public List<VolunteerTicket> getTickets() {
+        return tickets;
     }
 
     public int getVolunteerHours() {

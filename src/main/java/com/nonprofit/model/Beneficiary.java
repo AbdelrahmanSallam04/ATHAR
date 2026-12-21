@@ -8,7 +8,7 @@ import java.util.List;
  * Beneficiary entity extending User.
  * Owns requested {@link Need}s (polymorphic: FinancialNeed, FoodNeed, ClothingNeed);
  * each covered need directly stores the money or donated items given to satisfy it.
- * Note: {@code tickets} is omitted until the Events module is implemented.
+ * Holds free workshop tickets ({@link BeneficiaryTicket}).
  */
 @Entity
 @Table(name = "beneficiaries")
@@ -17,6 +17,10 @@ public class Beneficiary extends User {
     @OneToMany(mappedBy = "beneficiary", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private List<Need> needs = new ArrayList<>();
 
+    /** Free workshop tickets this beneficiary holds (read-only side; tickets are saved through their event). */
+    @OneToMany(mappedBy = "beneficiary")
+    private List<BeneficiaryTicket> tickets = new ArrayList<>();
+
     public Beneficiary() {
         super();
         setRole("BENEFICIARY");
@@ -24,6 +28,11 @@ public class Beneficiary extends User {
 
     public Beneficiary(String name, String contactInfo, String passwordHash) {
         super(name, contactInfo, passwordHash, "BENEFICIARY");
+    }
+
+    /** Loaded lazily: read it inside an open session. */
+    public List<BeneficiaryTicket> getTickets() {
+        return tickets;
     }
 
     /** Records a new need requested by this beneficiary. */
