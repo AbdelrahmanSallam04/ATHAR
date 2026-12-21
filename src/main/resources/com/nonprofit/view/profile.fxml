@@ -96,12 +96,22 @@
         </HBox>
 
         <!-- ===== Donation history ===== -->
-        <VBox styleClass="card">
+        <VBox styleClass="card" spacing="12">
             <HBox alignment="CENTER_LEFT" spacing="12">
                 <Label text="Donation history" styleClass="card-title"/>
                 <Region HBox.hgrow="ALWAYS"/>
                 <Label text="Show" styleClass="field-label"/>
-                <ComboBox fx:id="typeFilter" prefWidth="160"/>
+                <ComboBox fx:id="typeFilter" prefWidth="150"/>
+            </HBox>
+            <HBox spacing="8" alignment="CENTER_LEFT">
+                <TextField fx:id="historySearchField" promptText="Search donations by details, type, method, status, or date..."
+                           HBox.hgrow="ALWAYS" onAction="#onSearchHistory"/>
+                <Button text="Search" styleClass="btn-secondary" onAction="#onSearchHistory">
+                    <graphic><FontIcon iconLiteral="mdi2m-magnify" iconSize="16"/></graphic>
+                </Button>
+                <Button text="Clear" styleClass="btn-ghost" onAction="#onClearHistorySearch">
+                    <graphic><FontIcon iconLiteral="mdi2c-close" iconSize="15"/></graphic>
+                </Button>
             </HBox>
             <TableView fx:id="historyTable" styleClass="history-table">
                 <columns>
