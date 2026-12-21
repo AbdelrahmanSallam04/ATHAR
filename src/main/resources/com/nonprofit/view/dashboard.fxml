@@ -63,6 +63,22 @@
             </Button>
         </VBox>
 
+        <!-- Events (donors: fundraiser tickets; beneficiaries: workshops) -->
+        <VBox fx:id="eventsCard" styleClass="card, action-card" HBox.hgrow="ALWAYS"
+              visible="false" managed="false">
+            <StackPane styleClass="action-icon">
+                <FontIcon iconLiteral="mdi2t-ticket-outline" iconSize="30"/>
+            </StackPane>
+            <Label fx:id="eventsCardTitle" text="Events" styleClass="h3"/>
+            <Label fx:id="eventsCardDesc"
+                   text="Register for upcoming events and see your tickets."
+                   styleClass="caption" wrapText="true"/>
+            <Region VBox.vgrow="ALWAYS"/>
+            <Button fx:id="eventsCardBtn" text="See events" styleClass="btn-secondary" maxWidth="Infinity" onAction="#onOpenEvents">
+                <graphic><FontIcon iconLiteral="mdi2a-arrow-right" iconSize="18"/></graphic>
+            </Button>
+        </VBox>
+
         <!-- Communications (volunteers, donors and beneficiaries) -->
         <VBox fx:id="communicationsCard" styleClass="card, action-card" HBox.hgrow="ALWAYS">
             <StackPane styleClass="action-icon">

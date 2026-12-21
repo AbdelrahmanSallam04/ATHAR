@@ -21,6 +21,10 @@ public class DashboardController implements ShellAware {
     @FXML private Button primaryCardBtn;
     @FXML private VBox profileCard;
     @FXML private VBox communicationsCard;
+    @FXML private VBox eventsCard;
+    @FXML private Label eventsCardTitle;
+    @FXML private Label eventsCardDesc;
+    @FXML private Button eventsCardBtn;
     @FXML private VBox announcementsCard;
     @FXML private Label announcementsCardDesc;
 
@@ -48,6 +52,10 @@ public class DashboardController implements ShellAware {
                 primaryCardDesc.setText("Request assistance, track the status of your needs, and view received resources.");
                 primaryCardBtn.setText("Open my needs");
                 setCardVisible(profileCard, false);
+                eventsCardTitle.setText("Workshops");
+                eventsCardDesc.setText("Register for free workshops and see the ones you have a place in.");
+                eventsCardBtn.setText("See workshops");
+                setCardVisible(eventsCard, true);
             }
             case "BENEFICIARY_MANAGER" -> {
                 primaryTarget = "beneficiary-management";
@@ -80,6 +88,12 @@ public class DashboardController implements ShellAware {
             default -> {
                 primaryTarget = "donations";
                 setCardVisible(profileCard, "DONOR".equals(role));
+                if ("DONOR".equals(role)) {
+                    eventsCardTitle.setText("Fundraising Events");
+                    eventsCardDesc.setText("Buy a ticket to attend our fundraisers and see your tickets.");
+                    eventsCardBtn.setText("See events");
+                    setCardVisible(eventsCard, true);
+                }
             }
         }
     }
@@ -109,6 +123,11 @@ public class DashboardController implements ShellAware {
     @FXML
     private void onOpenAnnouncements() {
         shell.navigateTo("announcements");
+    }
+
+    @FXML
+    private void onOpenEvents() {
+        shell.navigateTo("event-registration");
     }
 
     @FXML
