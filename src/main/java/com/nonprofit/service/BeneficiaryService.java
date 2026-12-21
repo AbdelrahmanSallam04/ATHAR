@@ -15,6 +15,7 @@ import com.nonprofit.model.Need;
 import com.nonprofit.model.enums.NeedStatus;
 import com.nonprofit.model.OrganizationFund;
 import com.nonprofit.pattern.command.ApproveNeedCommand;
+import com.nonprofit.pattern.command.ChangeNeedStatusCommand;
 import com.nonprofit.pattern.command.FulfillNeedCommand;
 import com.nonprofit.pattern.command.IManagerCommand;
 import com.nonprofit.pattern.command.RejectNeedCommand;
@@ -186,6 +187,67 @@ public class BeneficiaryService {
         }
     }
 
+    /**
+     * Changes a need's status to PENDING, APPROVED, or REJECTED using the Command pattern.
+     * If the need was previously COVERED, allocated funds are refunded to {@link OrganizationFund}
+     * and allocated food/clothing items are returned to AVAILABLE inventory.
+     *
+     * @return {@code true} if an existing fulfillment was reverted back to stock/funds.
+     */
+    public boolean changeNeedStatus(Beneficiary beneficiary, Need need, NeedStatus targetStatus) {
+        if (need == null || need.getId() == null) {
+            throw new IllegalArgumentException("Please select a valid need.");
+        }
+        if (targetStatus == null) {
+            throw new IllegalArgumentException("Please choose a target status.");
+        }
+        if (targetStatus == NeedStatus.COVERED) {
+            throw new IllegalStateException("To mark a need COVERED, approve it first and fulfill it with funds or inventory.");
+        }
+        if (need.getStatus() == targetStatus) {
+            throw new IllegalStateException("This request is already " + targetStatus + ".");
+        }
+
+        if (need.getStatus() == NeedStatus.PENDING && targetStatus == NeedStatus.APPROVED) {
+            approveNeed(beneficiary, need);
+            return false;
+        }
+        if (need.getStatus() == NeedStatus.PENDING && targetStatus == NeedStatus.REJECTED) {
+            rejectNeed(beneficiary, need);
+            return false;
+        }
+
+        boolean wasCovered = need.getStatus() == NeedStatus.COVERED;
+        Double refund = null;
+        List<Long> foodIds = List.of();
+        List<Long> clothingIds = List.of();
+        OrganizationFund fund = null;
+
+        if (wasCovered) {
+            if (need instanceof FinancialNeed fn) {
+                refund = fn.getAllocatedAmount();
+                fund = fundRepository.getFund();
+            } else if (need instanceof FoodNeed fn) {
+                foodIds = fn.getAllocatedItems().stream().map(FoodItem::getId).toList();
+            } else if (need instanceof ClothingNeed cn) {
+                clothingIds = cn.getAllocatedItems().stream().map(ClothingItem::getId).toList();
+            }
+        }
+
+        manager.changeNeedStatus(beneficiary, need, targetStatus, fund);
+        try {
+            if (wasCovered) {
+                repository.revertFulfillment(need.getId(), targetStatus, refund, foodIds, clothingIds);
+            } else {
+                repository.updateNeedStatus(need.getId(), targetStatus);
+            }
+            return wasCovered;
+        } catch (RuntimeException e) {
+            manager.undoLastAction();
+            throw e;
+        }
+    }
+
     /** Step 2 (Financial): Fulfill an APPROVED FinancialNeed from {@link OrganizationFund}. */
     public void fulfillFinancialNeed(Beneficiary beneficiary, FinancialNeed need, double amountEGP) {
         validateBeneficiary(beneficiary);
@@ -255,6 +317,23 @@ public class BeneficiaryService {
             List<Long> clothingIds = cmd.getClothingItems().stream().map(ClothingItem::getId).toList();
             repository.revertFulfillment(cmd.getNeed().getId(), cmd.getNeed().getStatus(),
                     refund, foodIds, clothingIds);
+        } else if (last instanceof ChangeNeedStatusCommand cmd && cmd.getNeed() != null && cmd.getNeed().getId() != null) {
+            if (cmd.wasCovered()) {
+                Need restored = cmd.getNeed();
+                if (restored instanceof FinancialNeed && cmd.getRefundedAmount() != null) {
+                    repository.saveFinancialFulfillment(restored.getId(), cmd.getRefundedAmount(), restored.getFulfilledAt());
+                } else if (restored instanceof FoodNeed && !cmd.getReleasedFoodItems().isEmpty()) {
+                    repository.saveFoodFulfillment(restored.getId(),
+                            cmd.getReleasedFoodItems().stream().map(FoodItem::getId).toList(),
+                            restored.getFulfilledAt());
+                } else if (restored instanceof ClothingNeed && !cmd.getReleasedClothingItems().isEmpty()) {
+                    repository.saveClothingFulfillment(restored.getId(),
+                            cmd.getReleasedClothingItems().stream().map(ClothingItem::getId).toList(),
+                            restored.getFulfilledAt());
+                }
+            } else {
+                repository.updateNeedStatus(cmd.getNeed().getId(), cmd.getNeed().getStatus());
+            }
         }
 
         return last.getDescription();

@@ -1,9 +1,11 @@
 package com.nonprofit.model;
 
 import com.nonprofit.pattern.command.ApproveNeedCommand;
+import com.nonprofit.pattern.command.ChangeNeedStatusCommand;
 import com.nonprofit.pattern.command.CommandInvoker;
 import com.nonprofit.pattern.command.FulfillNeedCommand;
 import com.nonprofit.pattern.command.RejectNeedCommand;
+import com.nonprofit.model.enums.NeedStatus;
 import com.nonprofit.pattern.decorator.IBeneficiaryReport;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -46,6 +48,13 @@ public class BeneficiaryManager extends User {
     public void rejectNeed(Beneficiary beneficiary, Need need) {
         trackBeneficiary(beneficiary);
         getInvoker().executeCommand(new RejectNeedCommand(need));
+    }
+
+    /** Changes a beneficiary need's status via {@link ChangeNeedStatusCommand}. */
+    public void changeNeedStatus(Beneficiary beneficiary, Need need,
+                                 NeedStatus targetStatus, OrganizationFund fund) {
+        trackBeneficiary(beneficiary);
+        getInvoker().executeCommand(new ChangeNeedStatusCommand(need, targetStatus, fund));
     }
 
     /** Fulfills an APPROVED FinancialNeed using {@link OrganizationFund}. */
