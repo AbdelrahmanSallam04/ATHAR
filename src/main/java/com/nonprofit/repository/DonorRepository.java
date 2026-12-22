@@ -2,7 +2,7 @@ package com.nonprofit.repository;
 
 import com.nonprofit.model.Address;
 import com.nonprofit.model.Donor;
-import com.nonprofit.util.HibernateUtil;
+import com.nonprofit.util.DatabaseConnection;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
 
@@ -16,7 +16,7 @@ public class DonorRepository {
 
     /** Every donor account, by name. */
     public List<Donor> findAll() {
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             return session.createQuery("from Donor d order by d.name, d.id", Donor.class).getResultList();
         }
     }
@@ -26,7 +26,7 @@ public class DonorRepository {
      */
     public Donor findLatestDonorWithAddresses() {
         Transaction tx = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             tx = session.beginTransaction();
             List<Donor> donors = session.createQuery(
                     "select distinct d from Donor d left join fetch d.savedAddresses order by d.id desc",
@@ -47,7 +47,7 @@ public class DonorRepository {
      * Finds a donor by ID.
      */
     public Optional<Donor> findById(Long id) {
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             return Optional.ofNullable(session.get(Donor.class, id));
         }
     }
@@ -57,7 +57,7 @@ public class DonorRepository {
      */
     public Donor save(Donor donor) {
         Transaction tx = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             tx = session.beginTransaction();
             session.persist(donor);
             tx.commit();
@@ -76,7 +76,7 @@ public class DonorRepository {
      */
     public Donor updateProfile(Long donorId, String name, String contactInfo, String communicationPreference) {
         Transaction tx = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             tx = session.beginTransaction();
             Donor managedDonor = session.get(Donor.class, donorId);
             managedDonor.setName(name);
@@ -94,7 +94,7 @@ public class DonorRepository {
 
     /** True if any donation uses this address for courier pickup. */
     public boolean isAddressUsedByDonation(Long addressId) {
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             Long count = session.createQuery(
                             "select count(d) from Donation d where d.pickupAddress.id = :addressId", Long.class)
                     .setParameter("addressId", addressId)
@@ -108,7 +108,7 @@ public class DonorRepository {
      */
     public void deleteAddress(Long donorId, Long addressId) {
         Transaction tx = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             tx = session.beginTransaction();
             Donor managedDonor = session.get(Donor.class, donorId);
             // orphanRemoval on savedAddresses deletes the row
@@ -127,7 +127,7 @@ public class DonorRepository {
      */
     public Address saveAddress(Donor donor, Address address) {
         Transaction tx = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             tx = session.beginTransaction();
             Donor managedDonor = session.get(Donor.class, donor.getUserId());
             address.setUser(managedDonor);

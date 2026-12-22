@@ -4,7 +4,7 @@ import com.nonprofit.model.Event;
 import com.nonprofit.model.Ticket;
 import com.nonprofit.model.User;
 import com.nonprofit.model.enums.EventStatus;
-import com.nonprofit.util.HibernateUtil;
+import com.nonprofit.util.DatabaseConnection;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
 
@@ -78,7 +78,7 @@ public class EventRepository {
      * Loaded without their collections (the scheduler only needs date and location).
      */
     public List<Event> findScheduled() {
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             return session.createQuery("from Event e where e.status in :active", Event.class)
                     .setParameter("active", List.of(EventStatus.DRAFT, EventStatus.OPEN, EventStatus.FULL, EventStatus.ONGOING))
                     .getResultList();
@@ -87,7 +87,7 @@ public class EventRepository {
 
     /** Published events between these times that have not had their reminder yet. */
     public List<Long> findDueForReminder(Date from, Date to) {
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             return session.createQuery("select e.eventId from Event e where e.status in :published "
                             + "and e.date > :from and e.date <= :to and coalesce(e.reminderSent, false) = false", Long.class)
                     .setParameter("published", List.of(EventStatus.OPEN, EventStatus.FULL))
@@ -163,7 +163,7 @@ public class EventRepository {
      * is not allowed by Hibernate).
      */
     public List<Event> findAll() {
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             List<Event> events = session.createQuery(
                     "select distinct e from Event e left join fetch e.tickets", Event.class).getResultList();
             if (!events.isEmpty()) {
@@ -181,7 +181,7 @@ public class EventRepository {
 
     private static void inTransaction(Consumer<Session> work) {
         Transaction tx = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             tx = session.beginTransaction();
             work.accept(session);
             tx.commit();

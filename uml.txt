@@ -6,42 +6,17 @@ classDiagram
     direction TB
 
     %% =====================================================================
-    %%  Database access — Proxy (Virtual + Protection)
+    %%  Database access — Singleton
     %% =====================================================================
     namespace Infrastructure {
-        class IDatabase {
-            <<interface>>
-            +executeQuery(query: String) ResultSet
-            +executeUpdate(query: String) int
-            +close()
-        }
-
-        class RealDatabaseConnection {
-            -Connection connection
-            +RealDatabaseConnection(url: String, username: String, password: String)
-            +executeQuery(query: String) ResultSet
-            +executeUpdate(query: String) int
-            +close()
-        }
-
-        class DatabaseProxy {
-            <<proxy>>
-            -RealDatabaseConnection realConnection
-            -String url
-            -String username
-            -String password
-            +DatabaseProxy(url: String, username: String, password: String)
-            +executeQuery(query: String) ResultSet
-            +executeUpdate(query: String) int
-            +close()
-            -getConnection() RealDatabaseConnection
-            -checkAllowed(query: String)
-            -log(query: String, millis: long)
-        }
-
-        class DatabaseConfig {
-            <<config>>
-            +database() IDatabase
+        class DatabaseConnection {
+            <<singleton>>
+            -DatabaseConnection instance$
+            -SessionFactory sessionFactory
+            -DatabaseConnection()
+            +getInstance() DatabaseConnection$
+            +openSession() Session
+            +shutdown()$
         }
     }
 
@@ -56,7 +31,6 @@ classDiagram
             #DonationStatus status
             #FulfillmentMethod fulfillmentMethod
             #Address pickupAddress
-            #IDatabase database
             +processDonation() Receipt
             #validate() boolean*
             #collect()*
@@ -286,7 +260,6 @@ classDiagram
             <<facade>>
             -EventScheduler scheduler
             -AnnouncementPostObserver announcer
-            -IDatabase database
             +createEvent(creator: EventCreator, name: String, date: Date, location: String, capacity: int) Event
             +editEvent(event: Event, creator: EventCreator, name: String, date: Date, location: String, capacity: int)
             +publishEvent(event: Event)
@@ -624,7 +597,6 @@ classDiagram
         class BeneficiaryManager {
             -List~Beneficiary~ beneficiaries
             -CommandInvoker invoker
-            -IDatabase database
             +approveNeed(beneficiary: Beneficiary, need: Need)
             +rejectNeed(beneficiary: Beneficiary, need: Need)
             +changeNeedStatus(beneficiary: Beneficiary, need: Need, targetStatus: NeedStatus, fund: OrganizationFund)
@@ -1031,18 +1003,14 @@ classDiagram
     note for Event "Context: constructor creates all states once<br>draftState = new DraftState(this) ... cancelledState = new CancelledState(this)<br>currentState = draftState<br>isFull(): counts only tickets whose countsTowardCapacity() is true (volunteer tickets are not counted)"
     note for IMatchingStrategy "Strategy: the event manager picks how volunteers are ranked for a task<br>Scores go from 0 to 1. Best overall = 50% skills + 30% availability + 20% preference<br>Low scores are warnings only: the manager still decides"
     note for VolunteerTicket "The volunteer logs their own hours after the event is completed, if they attended<br>Certificate needs: event completed, attended, hours logged. Hours are locked while a certificate exists"
-    note for DatabaseProxy "Proxy (replaces Singleton): clients hold IDatabase and never see the real connection<br>Virtual: realConnection stays null until the first query, then is reused; reconnects if it dropped<br>Protection: checkAllowed() blocks DROP / TRUNCATE and DELETE or UPDATE without WHERE<br>Logging: every query is timed and logged<br>One instance: DatabaseConfig creates one DatabaseProxy at startup and passes it to every client"
+    note for DatabaseConnection "Singleton: one SessionFactory for the whole app (expensive to build, meant to exist once)<br>Private constructor; getInstance() creates the instance on the first call and returns the same one after<br>Clients only call openSession(); the SessionFactory never leaves the class<br>Every repository opens its sessions through DatabaseConnection.getInstance()"
 
     %% =====================================================================
-    %%  Relationships — Database access (Proxy)
+    %%  Relationships — Database access (Singleton)
     %% =====================================================================
-    IDatabase <|.. RealDatabaseConnection : real subject
-    IDatabase <|.. DatabaseProxy : proxy
-    DatabaseProxy --> RealDatabaseConnection : creates lazily and forwards to
-    DatabaseConfig ..> DatabaseProxy : creates once at startup
-    EventFacade --> IDatabase : saves events through
-    BeneficiaryManager --> IDatabase : saves needs / fulfillments through
-    Donation --> IDatabase : saves donations through
+    EventFacade ..> DatabaseConnection : saves events through
+    BeneficiaryManager ..> DatabaseConnection : saves needs / fulfillments through
+    Donation ..> DatabaseConnection : saves donations through
 
     %% =====================================================================
     %%  Relationships — Donations

@@ -3,7 +3,7 @@ package com.nonprofit.repository;
 import com.nonprofit.pattern.template.donation.ClothesDonation;
 import com.nonprofit.pattern.template.donation.Donation;
 import com.nonprofit.pattern.template.donation.FoodDonation;
-import com.nonprofit.util.HibernateUtil;
+import com.nonprofit.util.DatabaseConnection;
 import org.hibernate.Session;
 
 import java.util.List;
@@ -29,7 +29,7 @@ public class DonationRepository {
 
     /** Donations of one donor, or of everyone if donorId is null. */
     private static List<Donation> find(Long donorId) {
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             List<Donation> donations = session.createQuery(
                             "from Donation d where :donorId is null or d.donor.id = :donorId order by d.donatedAt desc",
                             Donation.class)

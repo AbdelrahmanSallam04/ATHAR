@@ -3,7 +3,7 @@ package com.nonprofit.repository;
 import com.nonprofit.model.ClothingCategory;
 import com.nonprofit.model.FoodType;
 import com.nonprofit.model.Skill;
-import com.nonprofit.util.HibernateUtil;
+import com.nonprofit.util.DatabaseConnection;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
 
@@ -147,7 +147,7 @@ public class LookupRepository {
     // ---------- Helpers ----------
 
     private static <T> List<T> findAll(String query, Class<T> type) {
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             return session.createQuery(query, type).getResultList();
         }
     }
@@ -189,7 +189,7 @@ public class LookupRepository {
 
     private static <T> T inTransaction(Function<Session, T> work) {
         Transaction tx = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             tx = session.beginTransaction();
             T result = work.apply(session);
             tx.commit();

@@ -1,5 +1,6 @@
 package com.nonprofit.util;
 
+import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.hibernate.cfg.Configuration;
 
@@ -8,26 +9,47 @@ import java.io.File;
 import java.io.FileReader;
 
 /**
- * Thread-safe Singleton SessionFactory utility for Hibernate in plain Java.
- * Reads db/.env directly using standard Java (no external libraries required)
- * and populates Java system properties so they resolve in hibernate.cfg.xml.
+ * Singleton: the one connection to the database for the whole application.
+ * Building a Hibernate SessionFactory is expensive and it is meant to be
+ * created once, so the constructor is private and every client goes through
+ * getInstance(). Clients only ask for sessions; the SessionFactory stays inside.
+ *
+ * The constructor reads db/.env into Java system properties, so they resolve
+ * in hibernate.cfg.xml and the rest of the app can read them.
  */
-public class HibernateUtil {
+public final class DatabaseConnection {
 
-    // Singleton instance created only ONCE when the class is loaded
-    private static final SessionFactory sessionFactory = buildSessionFactory();
+    private static DatabaseConnection instance;
 
-    private static SessionFactory buildSessionFactory() {
+    private final SessionFactory sessionFactory;
+
+    private DatabaseConnection() {
+        // 1. Load db/.env into Java System Properties using pure standard Java
+        loadEnvFile();
+
+        // 2. Build the SessionFactory using hibernate.cfg.xml
         try {
-            // 1. Load db/.env into Java System Properties using pure standard Java
-            loadEnvFile();
-
-            // 2. Build the SessionFactory using hibernate.cfg.xml
-            return new Configuration().configure().buildSessionFactory();
+            sessionFactory = new Configuration().configure().buildSessionFactory();
         } catch (Exception ex) {
             System.err.println("Initial SessionFactory creation failed: " + ex.getMessage());
-            throw new ExceptionInInitializerError(ex);
+            throw new IllegalStateException("Could not connect to the database", ex);
         }
+    }
+
+    /**
+     * Returns the single instance, creating it on the first call.
+     * If creation fails, the next call tries again.
+     */
+    public static synchronized DatabaseConnection getInstance() {
+        if (instance == null) {
+            instance = new DatabaseConnection();
+        }
+        return instance;
+    }
+
+    /** Opens a new session; the caller closes it (try-with-resources). */
+    public Session openSession() {
+        return sessionFactory.openSession();
     }
 
     /**
@@ -75,7 +97,7 @@ public class HibernateUtil {
     private static File findEnvFile() {
         File[] starts = new File[2];
         try {
-            starts[0] = new File(HibernateUtil.class.getProtectionDomain()
+            starts[0] = new File(DatabaseConnection.class.getProtectionDomain()
                     .getCodeSource().getLocation().toURI());
         } catch (Exception ignored) {
         }
@@ -96,13 +118,14 @@ public class HibernateUtil {
         return null;
     }
 
-    public static SessionFactory getSessionFactory() {
-        return sessionFactory;
-    }
-
-    public static void shutdown() {
-        if (sessionFactory != null && !sessionFactory.isClosed()) {
-            sessionFactory.close();
+    /**
+     * Closes the connection when the app exits. Static so that exiting
+     * does not open a connection that was never made.
+     */
+    public static synchronized void shutdown() {
+        if (instance != null && !instance.sessionFactory.isClosed()) {
+            instance.sessionFactory.close();
         }
+        instance = null;
     }
 }

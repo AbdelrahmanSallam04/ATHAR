@@ -4,7 +4,7 @@ import com.nonprofit.model.Donor;
 import com.nonprofit.model.OrganizationFund;
 import com.nonprofit.pattern.template.donation.Donation;
 import com.nonprofit.pattern.template.donation.MoneyDonation;
-import com.nonprofit.util.HibernateUtil;
+import com.nonprofit.util.DatabaseConnection;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
 
@@ -23,7 +23,7 @@ public class MoneyDonationRepository {
      */
     public MoneyDonation save(MoneyDonation donation) {
         Transaction tx = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             tx = session.beginTransaction();
             OrganizationFund fund = OrganizationFundRepository.getOrInitialize(session);
             session.persist(donation);
@@ -51,7 +51,7 @@ public class MoneyDonationRepository {
      */
     public MoneyDonation saveWithExistingDonor(MoneyDonation donation, Donor donor) {
         Transaction tx = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             tx = session.beginTransaction();
             OrganizationFund fund = OrganizationFundRepository.getOrInitialize(session);
             // Re-attach the existing donor to this session (no INSERT, just a SELECT)
@@ -81,7 +81,7 @@ public class MoneyDonationRepository {
      */
     public Donation saveDonation(Donation donation) {
         Transaction tx = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             tx = session.beginTransaction();
             OrganizationFund fund = null;
             if (donation instanceof MoneyDonation) {
@@ -130,7 +130,7 @@ public class MoneyDonationRepository {
      * Finds a MoneyDonation by ID.
      */
     public Optional<MoneyDonation> findById(Long id) {
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             return Optional.ofNullable(session.get(MoneyDonation.class, id));
         }
     }
@@ -139,7 +139,7 @@ public class MoneyDonationRepository {
      * Retrieves all money donations ordered by donation date descending.
      */
     public List<MoneyDonation> findAll() {
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             return session.createQuery(
                     "from MoneyDonation m order by m.donatedAt desc",
                     MoneyDonation.class

@@ -1,7 +1,7 @@
 package com.nonprofit.repository;
 
 import com.nonprofit.model.Message;
-import com.nonprofit.util.HibernateUtil;
+import com.nonprofit.util.DatabaseConnection;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
 
@@ -15,7 +15,7 @@ public class MessageRepository {
     /** Saves all messages in one transaction (one per recipient for an announcement). */
     public void saveAll(List<Message> messages) {
         Transaction tx = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             tx = session.beginTransaction();
             for (Message message : messages) {
                 session.persist(message);
@@ -34,7 +34,7 @@ public class MessageRepository {
      * Each row: content, audience, sentAt.
      */
     public List<Object[]> findRecentAnnouncementCopies(int limit) {
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             return session.createQuery(
                             "SELECT m.content, m.audience, m.sentAt FROM Message m "
                                     + "WHERE m.kind = :kind ORDER BY m.sentAt DESC", Object[].class)
@@ -46,7 +46,7 @@ public class MessageRepository {
 
     /** The user's inbox, newest first. */
     public List<Message> findByRecipient(Long userId) {
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             return session.createQuery(
                             "FROM Message m WHERE m.recipient.id = :userId ORDER BY m.sentAt DESC, m.id DESC",
                             Message.class)
