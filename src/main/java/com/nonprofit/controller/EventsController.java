@@ -7,6 +7,7 @@ import com.nonprofit.model.Ticket;
 import com.nonprofit.model.User;
 import com.nonprofit.model.Volunteer;
 import com.nonprofit.model.VolunteerApplication;
+import com.nonprofit.model.VolunteerTicket;
 import com.nonprofit.model.enums.EventStatus;
 import com.nonprofit.model.enums.Skill;
 import com.nonprofit.pattern.factory.event.EventCreator;
@@ -241,7 +242,7 @@ public class EventsController {
                 complete.getStyleClass().add("btn-primary");
                 complete.setOnAction(e -> confirmLifecycle(event, complete, "Complete event",
                         "Mark “" + event.getName() + "” as completed?",
-                        "Attendees and volunteers are thanked. The event can't be changed afterwards.",
+                        "Attendees and volunteers are thanked. Mark attendance first: only volunteers marked as attended can log hours and get a certificate. The event can't be changed afterwards.",
                         "Complete", () -> requireManager().completeEvent(event), "“" + event.getName() + "” is completed."));
                 actions.getChildren().add(complete);
             }
@@ -365,6 +366,13 @@ public class EventsController {
             if (certificate != null) {
                 info.getChildren().add(meta("mdi2c-certificate-outline", "Certificate " + certificate.getCertificateId()));
             }
+            VolunteerTicket ticket = eventService.getVolunteerTicket(application);
+            if (application.getEvent().getStatus() == EventStatus.COMPLETED && ticket != null) {
+                info.getChildren().add(meta("mdi2c-clock-check-outline", !ticket.isAttended()
+                        ? "Not marked as attended, so no certificate"
+                        : ticket.getHoursLogged() == null ? "Waiting for the volunteer to log their hours"
+                        : "Logged " + ticket.getHoursLogged() + " h"));
+            }
         }
 
         HBox actions = new HBox(8);
@@ -377,9 +385,9 @@ public class EventsController {
             Button certify = new Button("Issue certificate");
             certify.setGraphic(new FontIcon("mdi2c-certificate-outline"));
             certify.getStyleClass().add("btn-primary");
-            certify.setDisable(eventService.getCertificate(application) != null);
+            certify.setDisable(!eventService.canIssueCertificate(application));
             certify.setOnAction(e -> issueCertificate(application, certify, refresh));
-            actions.getChildren().addAll(assign, certify);
+            actions.getChildren().add(application.getEvent().getStatus() == EventStatus.COMPLETED ? certify : assign);
         }
         if (application.isPending() && !eventCancelled) {
             Button approve = new Button("Approve");
@@ -690,6 +698,7 @@ public class EventsController {
         return switch (status) {
             case VolunteerApplication.APPROVED -> badge("Approved", "badge-success");
             case VolunteerApplication.REJECTED -> badge("Rejected", "badge-danger");
+            case VolunteerApplication.WITHDRAWN -> badge("Withdrawn", "badge-neutral");
             default -> badge("Pending", "badge-warning");
         };
     }

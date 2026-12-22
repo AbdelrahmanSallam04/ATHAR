@@ -9,6 +9,7 @@ import com.nonprofit.model.Ticket;
 import com.nonprofit.model.User;
 import com.nonprofit.model.Volunteer;
 import com.nonprofit.model.VolunteerApplication;
+import com.nonprofit.model.VolunteerTicket;
 import com.nonprofit.model.enums.EventStatus;
 import com.nonprofit.pattern.command.ApproveApplicationCommand;
 import com.nonprofit.pattern.command.AssignTaskCommand;
@@ -29,7 +30,7 @@ import java.util.List;
 
 /**
  * Event services next to the EventFacade: loading events, the volunteering use cases
- * (apply, approve / reject / assign tasks / issue certificates / undo through the Command
+ * (apply, withdraw, drop tasks, log hours; approve / reject / assign tasks / issue certificates / undo through the Command
  * pattern), and registration follow-ups (cancel a registration, mark attendance, leave the
  * waiting list). Creating events, the lifecycle steps and registering go through
  * {@link com.nonprofit.pattern.facade.EventFacade}.
@@ -144,12 +145,18 @@ public class EventService {
     //  Volunteer: apply
     // =====================================================================
 
-    /** Events a volunteer can still apply to: not started, cancelled or in the past. */
-    public List<Event> getOpenEvents() {
-        Date now = new Date();
-        return getEvents().stream()
-                .filter(e -> acceptsVolunteers(e) && e.getDate().after(now))
-                .toList();
+    /** Events the volunteer can apply to, plus every event they were approved for, soonest first. */
+    public List<Event> getVolunteerEvents(Long volunteerId) {
+        return getEvents().stream().filter(event -> {
+            VolunteerApplication application = findApplication(event, volunteerId);
+            return isOpenToVolunteers(event)
+                    || application != null && VolunteerApplication.APPROVED.equals(application.getStatus());
+        }).toList();
+    }
+
+    /** True if volunteers can still apply: not started, cancelled or in the past. */
+    public boolean isOpenToVolunteers(Event event) {
+        return acceptsVolunteers(event) && event.getDate().after(new Date());
     }
 
     /** The volunteer's application for this event, or null if they have not applied. */
@@ -176,12 +183,65 @@ public class EventService {
         if (event.getDate().before(new Date())) {
             throw new IllegalStateException("This event has already taken place.");
         }
-        if (findApplication(event, volunteer.getId()) != null) {
-            throw new IllegalStateException("You already applied for this event.");
+        VolunteerApplication earlier = findApplication(event, volunteer.getId());
+        if (earlier != null) {
+            // Only possible after withdrawing; the manager reviews it again
+            earlier.reapply();
+            volunteeringRepository.saveReapplication(earlier);
+            return earlier;
         }
         VolunteerApplication application = volunteer.applyForEvent(event);
         volunteeringRepository.saveApplication(application);
         return application;
+    }
+
+    /** True while the volunteer may withdraw or drop tasks: pending or approved, before the event starts. */
+    public boolean canLeave(VolunteerApplication application) {
+        return acceptsVolunteers(application.getEvent())
+                && (application.isPending() || VolunteerApplication.APPROVED.equals(application.getStatus()));
+    }
+
+    /** The volunteer leaves the event: no approval needed. Their tasks become free again. */
+    public void withdraw(VolunteerApplication application) {
+        requireCanLeave(application);
+        application.getVolunteer().withdrawFrom(application);
+        volunteeringRepository.saveWithdrawal(application);
+    }
+
+    /** The volunteer gives one task back but stays at the event. */
+    public void dropTask(VolunteerApplication application, Task task) {
+        requireCanLeave(application);
+        application.getVolunteer().unassignTask(task);
+        volunteeringRepository.saveDroppedTask(task, application.getVolunteer());
+    }
+
+    private void requireCanLeave(VolunteerApplication application) {
+        if (!canLeave(application)) {
+            throw new IllegalStateException("This is only possible before the event starts.");
+        }
+    }
+
+    /** The approved volunteer's ticket (attendance and hours), or null. */
+    public VolunteerTicket getVolunteerTicket(VolunteerApplication application) {
+        return application.getEvent().findTicketOf(application.getVolunteer()) instanceof VolunteerTicket ticket
+                ? ticket : null;
+    }
+
+    /** The volunteer logs their own hours for a completed event they attended. */
+    public void logHours(VolunteerApplication application, int hours) {
+        VolunteerTicket ticket = getVolunteerTicket(application);
+        if (ticket == null) {
+            throw new IllegalStateException("You have no volunteer ticket for this event.");
+        }
+        volunteeringRepository.saveHours(ticket, hours);
+    }
+
+    /** True if every certificate rule is met: completed, attended, hours logged, none issued yet. */
+    public boolean canIssueCertificate(VolunteerApplication application) {
+        VolunteerTicket ticket = getVolunteerTicket(application);
+        return application.getEvent().getStatus() == EventStatus.COMPLETED
+                && ticket != null && ticket.isAttended() && ticket.getHoursLogged() != null
+                && getCertificate(application) == null;
     }
 
     // =====================================================================
@@ -211,7 +271,7 @@ public class EventService {
     /** Rejects through RejectApplicationCommand, then tells the volunteer. */
     public void reject(EventManager manager, VolunteerApplication application) {
         manager.rejectApplication(application);
-        saveOrUndo(manager, () -> volunteeringRepository.updateApplication(application));
+        saveOrUndo(manager, () -> volunteeringRepository.saveRejection(application));
         tellVolunteer(application, "Thank you for applying to volunteer. "
                 + "Unfortunately we could not accept your application this time.");
     }
@@ -272,7 +332,7 @@ public class EventService {
             throw new IllegalArgumentException("Choose a task of this event.");
         }
         manager.assignVolunteerToTask(application.getVolunteer(), task);
-        saveOrUndo(manager, () -> volunteeringRepository.updateTask(task));
+        saveOrUndo(manager, () -> volunteeringRepository.saveAssignment(task, application.getVolunteer()));
         tellVolunteer(application, "You have been assigned a task: " + task.getDescription() + ".");
     }
 
@@ -280,7 +340,7 @@ public class EventService {
     public Certificate issueCertificate(EventManager manager, VolunteerApplication application) {
         requireApproved(application, "Only approved volunteers can get a certificate.");
         Certificate certificate = manager.issueCertificate(application.getVolunteer(), application.getEvent());
-        saveOrUndo(manager, () -> volunteeringRepository.saveCertificate(certificate));
+        saveOrUndo(manager, () -> volunteeringRepository.saveCertificate(certificate, getVolunteerTicket(application)));
         tellVolunteer(application, "Thank you for volunteering! Your certificate "
                 + certificate.getCertificateId() + " is ready on your Volunteer page.");
         return certificate;
@@ -317,13 +377,13 @@ public class EventService {
         manager.undoLastAction();
 
         if (last instanceof ApproveApplicationCommand approve) {
-            volunteeringRepository.undoApproval(approve.getApplication(), approve.getIssuedTicket());
+            volunteeringRepository.undoApproval(approve.getApplication());
             tellVolunteer(approve.getApplication(), "Update: your application to volunteer is back under review.");
         } else if (last instanceof RejectApplicationCommand reject) {
-            volunteeringRepository.updateApplication(reject.getApplication());
+            volunteeringRepository.undoRejection(reject.getApplication());
             tellVolunteer(reject.getApplication(), "Update: your application to volunteer is back under review.");
         } else if (last instanceof AssignTaskCommand assign) {
-            volunteeringRepository.updateTask(assign.getTask());
+            volunteeringRepository.undoAssignment(assign.getTask(), assign.getVolunteer());
             assign.getVolunteer().update(assign.getTask().getEvent(),
                     "Update: you are no longer assigned to the task: " + assign.getTask().getDescription() + ".");
         } else if (last instanceof IssueCertificateCommand issue) {

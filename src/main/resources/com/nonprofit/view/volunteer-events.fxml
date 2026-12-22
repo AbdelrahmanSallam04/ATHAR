@@ -45,4 +45,10 @@
                    styleClass="caption" wrapText="true"/>
         </VBox>
     </VBox>
+
+    <!-- ===== Events I volunteered at (started, completed or cancelled) ===== -->
+    <VBox fx:id="myEventsCard" styleClass="card" visible="false" managed="false">
+        <Label text="My volunteering" styleClass="card-title"/>
+        <VBox fx:id="myEventList" spacing="10"/>
+    </VBox>
 </VBox>
