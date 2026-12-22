@@ -3,7 +3,7 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
-<!-- One lookup list: skills for event managers, food types for beneficiary managers -->
+<!-- One lookup list: skills for event managers, food and clothing types for beneficiary managers -->
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.nonprofit.controller.LookupListController"
       spacing="24">

@@ -130,14 +130,9 @@ classDiagram
         }
 
         class ClothingCategory {
-            <<enumeration>>
-            SHOES
-            PANTS
-            T_SHIRT
-            SHIRT
-            HOODIE
-            JACKET
-            SHORTS
+            <<entity>>
+            -String code
+            -String displayName
         }
 
         class GenderCategory {
@@ -1190,6 +1185,7 @@ classDiagram
     Task ..> Skill : requires
     EventManager ..> Skill : manages list
     BeneficiaryManager ..> FoodType : manages list
+    BeneficiaryManager ..> ClothingCategory : manages list
 
     %% =====================================================================
     %%  Relationships — Volunteer matching (Strategy)

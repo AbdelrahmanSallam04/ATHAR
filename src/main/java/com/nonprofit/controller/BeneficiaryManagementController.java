@@ -7,7 +7,7 @@ import com.nonprofit.model.FinancialNeed;
 import com.nonprofit.model.FoodItem;
 import com.nonprofit.model.FoodNeed;
 import com.nonprofit.model.Need;
-import com.nonprofit.model.enums.ClothingCategory;
+import com.nonprofit.model.ClothingCategory;
 import com.nonprofit.model.enums.ClothingSize;
 import com.nonprofit.model.FoodType;
 import com.nonprofit.model.enums.GenderCategory;
@@ -144,6 +144,7 @@ public class BeneficiaryManagementController {
     private final FilteredList<Donation> filteredIncoming = new FilteredList<>(incomingMaster, d -> true);
 
     private List<FoodType> foodTypes = List.of();
+    private List<ClothingCategory> clothingTypes = List.of();
     private Need selectedNeed;
     /** True while the stock filters are set for a selected need, so the stock is loaded once, not per filter. */
     private boolean settingFilters;
@@ -208,10 +209,11 @@ public class BeneficiaryManagementController {
 
         // Clothing filters
         clothingCatFilterCombo.getItems().add(ALL_FILTER);
-        for (ClothingCategory cat : ClothingCategory.values()) {
-            clothingCatFilterCombo.getItems().add(cat.name());
-        }
         clothingCatFilterCombo.setValue(ALL_FILTER);
+        Background.run(new LookupService()::getClothingCategories, types -> {
+            clothingTypes = types;
+            types.forEach(type -> clothingCatFilterCombo.getItems().add(type.getDisplayName()));
+        }, "Clothing types could not be loaded. Check your connection and open this page again.", feedbackLabel::setText);
 
         clothingGenderFilterCombo.getItems().add(ALL_FILTER);
         for (GenderCategory g : GenderCategory.values()) {
@@ -418,7 +420,7 @@ public class BeneficiaryManagementController {
         String genRaw = clothingGenderFilterCombo.getValue();
         String sizeRaw = clothingSizeFilterCombo.getValue();
 
-        ClothingCategory cat = (catRaw == null || ALL_FILTER.equals(catRaw)) ? null : ClothingCategory.valueOf(catRaw);
+        ClothingCategory cat = clothingTypes.stream().filter(type -> type.getDisplayName().equals(catRaw)).findFirst().orElse(null);
         GenderCategory gen = (genRaw == null || ALL_FILTER.equals(genRaw)) ? null : GenderCategory.valueOf(genRaw);
         ClothingSize size = (sizeRaw == null || ALL_FILTER.equals(sizeRaw)) ? null : ClothingSize.valueOf(sizeRaw);
         loadStock(availableClothingList, () -> service.getAvailableClothingItems(cat, gen, size), "clothing");
@@ -509,7 +511,7 @@ public class BeneficiaryManagementController {
             refreshAvailableFood();
         } else if (selectedNeed instanceof ClothingNeed cn) {
             settingFilters = true;
-            clothingCatFilterCombo.setValue(cn.getClothingCategory() != null ? cn.getClothingCategory().name() : ALL_FILTER);
+            clothingCatFilterCombo.setValue(cn.getClothingCategory() != null ? cn.getClothingCategory().getDisplayName() : ALL_FILTER);
             clothingGenderFilterCombo.setValue(cn.getGender() != null ? cn.getGender().name() : ALL_FILTER);
             clothingSizeFilterCombo.setValue(cn.getSize() != null ? cn.getSize().name() : ALL_FILTER);
             settingFilters = false;

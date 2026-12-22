@@ -1,7 +1,7 @@
 package com.nonprofit.repository;
 
 import com.nonprofit.model.Beneficiary;
-import com.nonprofit.model.enums.ClothingCategory;
+import com.nonprofit.model.ClothingCategory;
 import com.nonprofit.model.ClothingItem;
 import com.nonprofit.model.ClothingNeed;
 import com.nonprofit.model.enums.ClothingSize;

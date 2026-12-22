@@ -1,10 +1,9 @@
 package com.nonprofit.controller;
 
-import com.nonprofit.model.BeneficiaryManager;
+import com.nonprofit.model.ClothingCategory;
 import com.nonprofit.model.FoodType;
 import com.nonprofit.model.Skill;
 import com.nonprofit.service.LookupService;
-import com.nonprofit.util.UserSession;
 import com.nonprofit.view.LoadingState;
 import com.nonprofit.view.Toast;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -23,15 +22,31 @@ import java.util.concurrent.Callable;
 
 /**
  * Controller for lookup-list.fxml: add, edit and delete the entries of a lookup list.
- * Beneficiary managers edit the food types, event managers the skills.
+ * The menu item decides which list: skills, food types or clothing types.
  */
 public class LookupListController {
 
-    /** One table row; skill or foodType is the entry it shows. */
-    private record Row(Skill skill, FoodType foodType) {
-        String name() {
-            return skill != null ? skill.getName() : foodType.getDisplayName();
+    public enum Kind {
+        SKILLS("Skills list", "skill",
+                "What volunteers can offer and tasks can need. Select a row to edit it. A new name also changes in profiles and tasks."),
+        FOOD_TYPES("Food types", "food type",
+                "What donors can give and beneficiaries can ask for. Select a row to edit it."),
+        CLOTHING_TYPES("Clothing types", "clothing type",
+                "What donors can give and beneficiaries can ask for. Select a row to edit it.");
+
+        private final String title;
+        private final String entryName;
+        private final String hint;
+
+        Kind(String title, String entryName, String hint) {
+            this.title = title;
+            this.entryName = entryName;
+            this.hint = hint;
         }
+    }
+
+    /** One table row: the saved entry and its name. */
+    private record Row(Object entry, String name) {
     }
 
     @FXML private Label titleLabel;
@@ -53,27 +68,29 @@ public class LookupListController {
     @FXML private TableColumn<Row, String> storageColumn;
 
     private final LookupService lookupService = new LookupService();
-    private final boolean food = UserSession.getCurrentUser() instanceof BeneficiaryManager;
+    private Kind kind;
 
     @FXML
     private void initialize() {
-        titleLabel.setText(food ? "Food types" : "Skills list");
-        hintLabel.setText(food
-                ? "What donors can give and beneficiaries can ask for. Select a row to edit it."
-                : "What volunteers can offer and tasks can need. Select a row to edit it. A new name also changes in profiles and tasks.");
-        for (Node node : List.of(unitBox, perishableCheck)) {
-            show(node, food);
-        }
-        unitColumn.setVisible(food);
-        storageColumn.setVisible(food);
         errorLabel.managedProperty().bind(errorLabel.textProperty().isNotEmpty());
-
         nameColumn.setCellValueFactory(cell -> new ReadOnlyStringWrapper(cell.getValue().name()));
         unitColumn.setCellValueFactory(cell -> new ReadOnlyStringWrapper(
-                food ? cell.getValue().foodType().getStandardUnit() : ""));
+                cell.getValue().entry() instanceof FoodType type ? type.getStandardUnit() : ""));
         storageColumn.setCellValueFactory(cell -> new ReadOnlyStringWrapper(
-                food && cell.getValue().foodType().isPerishable() ? "Refrigerated" : "Shelf-stable"));
+                cell.getValue().entry() instanceof FoodType type && type.isPerishable() ? "Refrigerated" : "Shelf-stable"));
         table.getSelectionModel().selectedItemProperty().addListener((obs, was, is) -> fillForm(is));
+    }
+
+    /** Called right after the page opens, with the list it should edit. */
+    public void show(Kind list) {
+        kind = list;
+        boolean food = kind == Kind.FOOD_TYPES;
+        titleLabel.setText(kind.title);
+        hintLabel.setText(kind.hint);
+        show(unitBox, food);
+        show(perishableCheck, food);
+        unitColumn.setVisible(food);
+        storageColumn.setVisible(food);
         fillForm(null);
         load();
     }
@@ -83,23 +100,30 @@ public class LookupListController {
         table.setPlaceholder(loading);
         table.getItems().clear();
         form.setDisable(true);
-        Background.run(() -> food
-                ? lookupService.getFoodTypes().stream().map(type -> new Row(null, type)).toList()
-                : lookupService.getSkills().stream().map(skill -> new Row(skill, null)).toList(), rows -> {
+        Background.run(this::readRows, rows -> {
             table.getItems().setAll(rows);
-            countLabel.setText(rows.size() + (food ? " food types" : " skills"));
+            countLabel.setText(rows.size() + " " + kind.entryName + (rows.size() == 1 ? "" : "s"));
             form.setDisable(false);
         }, "The list could not be loaded. Check your connection and try again.", loading::fail);
     }
 
+    private List<Row> readRows() {
+        return switch (kind) {
+            case SKILLS -> lookupService.getSkills().stream().map(s -> new Row(s, s.getName())).toList();
+            case FOOD_TYPES -> lookupService.getFoodTypes().stream().map(f -> new Row(f, f.getDisplayName())).toList();
+            case CLOTHING_TYPES -> lookupService.getClothingCategories().stream()
+                    .map(c -> new Row(c, c.getDisplayName())).toList();
+        };
+    }
+
     /** Shows the selected entry for editing, or an empty form to add one. */
     private void fillForm(Row row) {
-        String kind = food ? "food type" : "skill";
-        formTitle.setText(row == null ? "Add a " + kind : "Edit “" + row.name() + "”");
+        FoodType food = row != null && row.entry() instanceof FoodType type ? type : null;
+        formTitle.setText(row == null ? "Add a " + kind.entryName : "Edit “" + row.name() + "”");
         nameField.setText(row == null ? "" : row.name());
-        unitField.setText(row == null || !food ? "" : row.foodType().getStandardUnit());
-        perishableCheck.setSelected(row != null && food && row.foodType().isPerishable());
-        saveButton.setText(row == null ? "Add " + kind : "Save changes");
+        unitField.setText(food == null ? "" : food.getStandardUnit());
+        perishableCheck.setSelected(food != null && food.isPerishable());
+        saveButton.setText(row == null ? "Add " + kind.entryName : "Save changes");
         show(deleteButton, row != null);
         show(newButton, row != null);
         errorLabel.setText("");
@@ -108,14 +132,15 @@ public class LookupListController {
     @FXML
     private void onSave() {
         Row row = table.getSelectionModel().getSelectedItem();
+        Object entry = row == null ? null : row.entry();
         String name = nameField.getText();
         String unit = unitField.getText();
         boolean perishable = perishableCheck.isSelected();
         change(saveButton, () -> {
-            if (food) {
-                lookupService.saveFoodType(row == null ? null : row.foodType(), name, unit, perishable);
-            } else {
-                lookupService.saveSkill(row == null ? null : row.skill(), name);
+            switch (kind) {
+                case SKILLS -> lookupService.saveSkill((Skill) entry, name);
+                case FOOD_TYPES -> lookupService.saveFoodType((FoodType) entry, name, unit, perishable);
+                case CLOTHING_TYPES -> lookupService.saveClothingCategory((ClothingCategory) entry, name);
             }
             return null;
         }, "“" + name.trim() + "” was saved.");
@@ -125,10 +150,10 @@ public class LookupListController {
     private void onDelete() {
         Row row = table.getSelectionModel().getSelectedItem();
         change(deleteButton, () -> {
-            if (food) {
-                lookupService.deleteFoodType(row.foodType());
-            } else {
-                lookupService.deleteSkill(row.skill());
+            switch (kind) {
+                case SKILLS -> lookupService.deleteSkill((Skill) row.entry());
+                case FOOD_TYPES -> lookupService.deleteFoodType((FoodType) row.entry());
+                case CLOTHING_TYPES -> lookupService.deleteClothingCategory((ClothingCategory) row.entry());
             }
             return null;
         }, "“" + row.name() + "” was deleted.");

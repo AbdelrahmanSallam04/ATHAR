@@ -250,9 +250,12 @@ public class InKindDonationController {
     }
 
     private void setupInputData() {
-        // Clothes Combos (Enum-backed)
-        clothingTypeCombo.getItems().setAll(ClothingCategory.values());
-        clothingTypeCombo.setValue(ClothingCategory.T_SHIRT);
+        // Clothing types come from the lookup list
+        clothingTypeCombo.setPromptText("Loading clothing types…");
+        Background.run(new LookupService()::getClothingCategories, types -> {
+            clothingTypeCombo.getItems().setAll(types);
+            clothingTypeCombo.setValue(types.get(0));
+        }, "Clothing types could not be loaded. Check your connection and open this page again.", itemInputError::setText);
 
         clothingGenderCombo.getItems().setAll(GenderCategory.values());
         clothingGenderCombo.setValue(GenderCategory.UNISEX);
@@ -405,7 +408,7 @@ public class InKindDonationController {
         ItemEntry existingEntry = null;
         for (ItemEntry entry : currentItems) {
             if ("Clothes".equals(entry.getCategory()) && entry.getRawItem() instanceof ClothingItem existingItem) {
-                if (category == existingItem.getCategory()
+                if (category.equals(existingItem.getCategory())
                         && gender == existingItem.getGender()
                         && size == existingItem.getSize()
                         && note.equalsIgnoreCase(existingItem.getDescription() != null ? existingItem.getDescription() : "")) {

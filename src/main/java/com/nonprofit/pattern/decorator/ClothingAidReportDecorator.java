@@ -1,15 +1,18 @@
 package com.nonprofit.pattern.decorator;
 
 import com.nonprofit.model.Beneficiary;
+import com.nonprofit.model.ClothingCategory;
 import com.nonprofit.model.ClothingItem;
 import com.nonprofit.model.ClothingNeed;
 import com.nonprofit.model.Need;
-import com.nonprofit.model.enums.ClothingCategory;
 import com.nonprofit.model.enums.NeedStatus;
 
-import java.util.EnumMap;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 
 /**
  * ConcreteDecorator that appends clothing aid analytics across all beneficiaries:
@@ -35,8 +38,9 @@ public class ClothingAidReportDecorator extends AllBeneficiariesReportDecorator 
         long piecesRequested = 0;
         long piecesGiven = 0;
 
-        Map<ClothingCategory, Long> requestedByCategory = new EnumMap<>(ClothingCategory.class);
-        Map<ClothingCategory, Long> givenByCategory = new EnumMap<>(ClothingCategory.class);
+        Comparator<ClothingCategory> byName = Comparator.comparing(ClothingCategory::getDisplayName);
+        Map<ClothingCategory, Long> requestedByCategory = new TreeMap<>(byName);
+        Map<ClothingCategory, Long> givenByCategory = new TreeMap<>(byName);
 
         for (Beneficiary b : list) {
             if (b.getNeeds() == null) continue;
@@ -82,12 +86,13 @@ public class ClothingAidReportDecorator extends AllBeneficiariesReportDecorator 
         sb.append(String.format("  Pieces Requested / Given: %d requested | %d donated piece(s) distributed\n",
                 piecesRequested, piecesGiven));
         sb.append("  By Clothing Category:\n");
-        for (ClothingCategory cat : ClothingCategory.values()) {
+        Set<ClothingCategory> categories = new TreeSet<>(byName);
+        categories.addAll(requestedByCategory.keySet());
+        categories.addAll(givenByCategory.keySet());
+        for (ClothingCategory cat : categories) {
             long req = requestedByCategory.getOrDefault(cat, 0L);
             long giv = givenByCategory.getOrDefault(cat, 0L);
-            if (req > 0 || giv > 0) {
-                sb.append(String.format("    - %s: %d requested, %d given\n", cat.getDisplayName(), req, giv));
-            }
+            sb.append(String.format("    - %s: %d requested, %d given\n", cat.getDisplayName(), req, giv));
         }
         return sb.toString();
     }

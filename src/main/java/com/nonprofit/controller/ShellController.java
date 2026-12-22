@@ -47,7 +47,9 @@ public class ShellController {
             Map.entry("volunteer-profile", "/com/nonprofit/view/volunteer-profile.fxml"),
             Map.entry("volunteer-directory", "/com/nonprofit/view/volunteer-directory.fxml"),
             Map.entry("donors", "/com/nonprofit/view/donors.fxml"),
-            Map.entry("lookup-list", "/com/nonprofit/view/lookup-list.fxml"));
+            Map.entry("skills", "/com/nonprofit/view/lookup-list.fxml"),
+            Map.entry("food-types", "/com/nonprofit/view/lookup-list.fxml"),
+            Map.entry("clothing-types", "/com/nonprofit/view/lookup-list.fxml"));
 
     @FXML private ToggleGroup navGroup;
     @FXML private ToggleButton dashboardNav;
@@ -63,7 +65,9 @@ public class ShellController {
     @FXML private ToggleButton volunteerProfileNav;
     @FXML private ToggleButton volunteerDirectoryNav;
     @FXML private ToggleButton donorsNav;
-    @FXML private ToggleButton lookupListNav;
+    @FXML private ToggleButton skillsNav;
+    @FXML private ToggleButton foodTypesNav;
+    @FXML private ToggleButton clothingTypesNav;
     @FXML private Label pageTitle;
     @FXML private VBox contentArea;
     @FXML private ImageView logoImage;
@@ -147,8 +151,9 @@ public class ShellController {
         setNavVisible(eventsNav, isEventManager);
         setNavVisible(volunteerDirectoryNav, isEventManager);
         setNavVisible(donorsNav, isBeneficiaryManager);
-        lookupListNav.setText(isBeneficiaryManager ? "Food types" : "Skills list");
-        setNavVisible(lookupListNav, isEventManager || isBeneficiaryManager);
+        setNavVisible(skillsNav, isEventManager);
+        setNavVisible(foodTypesNav, isBeneficiaryManager);
+        setNavVisible(clothingTypesNav, isBeneficiaryManager);
         setNavVisible(volunteerNav, "VOLUNTEER".equals(role));
         // Donors buy fundraiser tickets, beneficiaries register for workshops
         setNavVisible(eventRegistrationNav, isDonor || isBeneficiary);
@@ -212,6 +217,9 @@ public class ShellController {
             Node screen = loader.load();
             if (loader.getController() instanceof ShellAware screenController) {
                 screenController.setShell(this);
+            }
+            if (loader.getController() instanceof LookupListController list) {
+                list.show(LookupListController.Kind.valueOf(key.toUpperCase().replace('-', '_')));
             }
             contentArea.getChildren().setAll(screen);
         } catch (IOException e) {

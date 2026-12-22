@@ -1,5 +1,6 @@
 package com.nonprofit.service;
 
+import com.nonprofit.model.ClothingCategory;
 import com.nonprofit.model.FoodType;
 import com.nonprofit.model.Skill;
 import com.nonprofit.repository.LookupRepository;
@@ -69,7 +70,7 @@ public class LookupService {
             }
         }
         if (type == null) {
-            repository.addFoodType(new FoodType(newCode(newName, all), newName, unit, perishable));
+            repository.addFoodType(new FoodType(newCode(newName, all.stream().map(FoodType::getCode).toList()), newName, unit, perishable));
         } else {
             repository.updateFoodType(type, newName, unit, perishable);
         }
@@ -80,8 +81,38 @@ public class LookupService {
         refuseIfUsed(type.getDisplayName(), repository.deleteFoodType(type), "donated items or requests");
     }
 
-    /** "Olive oil" becomes OLIVE_OIL; a number is added if a renamed food type already has that code. */
-    static String newCode(String name, List<FoodType> existing) {
+    // ---------- Clothing types ----------
+
+    public List<ClothingCategory> getClothingCategories() {
+        return repository.findClothingCategories();
+    }
+
+    /** Adds a clothing type, or renames the given one. */
+    public void saveClothingCategory(ClothingCategory category, String name) {
+        String newName = required(name, "Name");
+        List<ClothingCategory> all = getClothingCategories();
+        for (ClothingCategory other : all) {
+            if (other.getDisplayName().equalsIgnoreCase(newName) && !other.equals(category)) {
+                throw new IllegalArgumentException("“" + other.getDisplayName() + "” is already in the list.");
+            }
+        }
+        if (category == null) {
+            repository.addClothingCategory(new ClothingCategory(
+                    newCode(newName, all.stream().map(ClothingCategory::getCode).toList()), newName));
+        } else {
+            repository.renameClothingCategory(category, newName);
+        }
+    }
+
+    public void deleteClothingCategory(ClothingCategory category) {
+        requireNotLast(getClothingCategories().size());
+        refuseIfUsed(category.getDisplayName(), repository.deleteClothingCategory(category), "donated items or requests");
+    }
+
+    // ---------- Rules ----------
+
+    /** "Olive oil" becomes OLIVE_OIL; a number is added if a renamed entry already has that code. */
+    static String newCode(String name, List<String> existing) {
         String base = name.toUpperCase(Locale.ENGLISH).replaceAll("[^\\p{L}\\p{N}]+", "_");
         String code = base;
         for (int i = 2; isTaken(code, existing); i++) {
@@ -90,11 +121,9 @@ public class LookupService {
         return code;
     }
 
-    private static boolean isTaken(String code, List<FoodType> existing) {
-        return existing.stream().anyMatch(type -> type.getCode().equalsIgnoreCase(code));
+    private static boolean isTaken(String code, List<String> existing) {
+        return existing.stream().anyMatch(code::equalsIgnoreCase);
     }
-
-    // ---------- Rules ----------
 
     private static String required(String value, String field) {
         String text = value == null ? "" : value.trim();

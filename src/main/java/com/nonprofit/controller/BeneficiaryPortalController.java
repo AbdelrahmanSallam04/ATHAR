@@ -1,7 +1,7 @@
 package com.nonprofit.controller;
 
 import com.nonprofit.model.Beneficiary;
-import com.nonprofit.model.enums.ClothingCategory;
+import com.nonprofit.model.ClothingCategory;
 import com.nonprofit.model.enums.ClothingSize;
 import com.nonprofit.model.FoodType;
 import com.nonprofit.model.enums.GenderCategory;
@@ -88,8 +88,8 @@ public class BeneficiaryPortalController {
         loadFoodTypes();
         foodUnitsSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 50, 1));
 
-        clothingCatCombo.getItems().setAll(ClothingCategory.values());
-        clothingCatCombo.setValue(ClothingCategory.T_SHIRT);
+        clothingCatCombo.setPromptText("Loading clothing types…");
+        loadClothingTypes();
         clothingGenderCombo.getItems().setAll(GenderCategory.values());
         clothingGenderCombo.setValue(GenderCategory.UNISEX);
         clothingSizeCombo.getItems().setAll(ClothingSize.values());
@@ -114,6 +114,13 @@ public class BeneficiaryPortalController {
             foodTypeCombo.getItems().setAll(types);
             foodTypeCombo.setValue(types.get(0));
         }, "Food types could not be loaded. Check your connection and open this page again.", needFormError::setText);
+    }
+
+    private void loadClothingTypes() {
+        Background.run(new LookupService()::getClothingCategories, types -> {
+            clothingCatCombo.getItems().setAll(types);
+            clothingCatCombo.setValue(types.get(0));
+        }, "Clothing types could not be loaded. Check your connection and open this page again.", needFormError::setText);
     }
 
     private void updateNeedFormMode(NeedCategory category) {

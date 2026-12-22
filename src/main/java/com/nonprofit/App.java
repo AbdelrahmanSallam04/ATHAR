@@ -24,7 +24,9 @@ public class App extends Application {
         Thread connect = new Thread(() -> {
             try {
                 HibernateUtil.getSessionFactory();
-                new LookupRepository().findFoodTypes(); // the first start fills the list that saved food items refer to
+                // The first start fills the lists that saved donations and requests refer to
+                new LookupRepository().findFoodTypes();
+                new LookupRepository().findClothingCategories();
             } catch (Throwable t) {
                 System.err.println("Notice: Database SessionFactory init deferred: " + t.getMessage());
             }

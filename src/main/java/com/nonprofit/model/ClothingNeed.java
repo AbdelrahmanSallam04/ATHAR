@@ -1,6 +1,5 @@
 package com.nonprofit.model;
 
-import com.nonprofit.model.enums.ClothingCategory;
 import com.nonprofit.model.enums.ClothingSize;
 import com.nonprofit.model.enums.GenderCategory;
 import com.nonprofit.model.enums.NeedCategory;
@@ -20,8 +19,8 @@ import java.util.stream.Collectors;
 @Table(name = "clothing_needs")
 public class ClothingNeed extends Need {
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "clothing_category", nullable = false)
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "clothing_category", nullable = false, foreignKey = @ForeignKey(ConstraintMode.NO_CONSTRAINT))
     private ClothingCategory clothingCategory;
 
     @Enumerated(EnumType.STRING)

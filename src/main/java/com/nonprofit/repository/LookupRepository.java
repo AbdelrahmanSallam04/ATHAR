@@ -1,5 +1,6 @@
 package com.nonprofit.repository;
 
+import com.nonprofit.model.ClothingCategory;
 import com.nonprofit.model.FoodType;
 import com.nonprofit.model.Skill;
 import com.nonprofit.util.HibernateUtil;
@@ -9,7 +10,7 @@ import org.hibernate.Transaction;
 import java.util.List;
 import java.util.function.Function;
 
-/** Reads and changes the lookup tables: skills and food types. */
+/** Reads and changes the lookup tables: skills, food types and clothing types. */
 public class LookupRepository {
 
     private static final List<String> FIRST_SKILLS = List.of("First aid", "Teaching", "Driving", "Cooking",
@@ -100,19 +101,47 @@ public class LookupRepository {
 
     /** Deletes the food type unless it is in use; returns how many donated items and requests use it. */
     public long deleteFoodType(FoodType type) {
-        return inTransaction(session -> {
-            FoodType saved = require(session.find(FoodType.class, type.getCode()));
-            long uses = 0;
-            for (String entity : List.of("FoodItem", "FoodNeed")) {
-                uses += session.createQuery("select count(x) from " + entity + " x where x.foodType = :type", Long.class)
-                        .setParameter("type", saved)
-                        .getSingleResult();
-            }
-            if (uses == 0) {
-                session.remove(saved);
-            }
-            return uses;
+        return deleteUnlessUsed(FoodType.class, type.getCode(),
+                "from FoodItem x where x.foodType = :entry", "from FoodNeed x where x.foodType = :entry");
+    }
+
+    // ---------- Clothing types ----------
+
+    public List<ClothingCategory> findClothingCategories() {
+        String query = "from ClothingCategory c order by c.displayName";
+        List<ClothingCategory> categories = findAll(query, ClothingCategory.class);
+        if (categories.isEmpty()) {
+            fill(List.of(
+                    new ClothingCategory("SHOES", "Shoes"),
+                    new ClothingCategory("PANTS", "Pants"),
+                    new ClothingCategory("T_SHIRT", "T-Shirt"),
+                    new ClothingCategory("SHIRT", "Shirt"),
+                    new ClothingCategory("HOODIE", "Hoodie"),
+                    new ClothingCategory("JACKET", "Jacket"),
+                    new ClothingCategory("SHORTS", "Shorts")));
+            categories = findAll(query, ClothingCategory.class);
+        }
+        return categories;
+    }
+
+    public void addClothingCategory(ClothingCategory category) {
+        inTransaction(session -> {
+            session.persist(category);
+            return null;
         });
+    }
+
+    public void renameClothingCategory(ClothingCategory category, String name) {
+        inTransaction(session -> {
+            require(session.find(ClothingCategory.class, category.getCode())).setDisplayName(name);
+            return null;
+        });
+    }
+
+    /** Deletes the clothing type unless it is in use; returns how many donated items and requests use it. */
+    public long deleteClothingCategory(ClothingCategory category) {
+        return deleteUnlessUsed(ClothingCategory.class, category.getCode(),
+                "from ClothingItem x where x.category = :entry", "from ClothingNeed x where x.clothingCategory = :entry");
     }
 
     // ---------- Helpers ----------
@@ -133,6 +162,22 @@ public class LookupRepository {
         } catch (RuntimeException e) {
             System.err.println("Lookup list was not filled here: " + e.getMessage());
         }
+    }
+
+    private static <T> long deleteUnlessUsed(Class<T> type, String code, String... usedIn) {
+        return inTransaction(session -> {
+            T saved = require(session.find(type, code));
+            long uses = 0;
+            for (String query : usedIn) {
+                uses += session.createQuery("select count(x) " + query, Long.class)
+                        .setParameter("entry", saved)
+                        .getSingleResult();
+            }
+            if (uses == 0) {
+                session.remove(saved);
+            }
+            return uses;
+        });
     }
 
     private static <T> T require(T saved) {

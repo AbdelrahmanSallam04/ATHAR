@@ -1,6 +1,5 @@
 package com.nonprofit.model;
 
-import com.nonprofit.model.enums.ClothingCategory;
 import com.nonprofit.model.enums.ClothingSize;
 import com.nonprofit.model.enums.GenderCategory;
 import com.nonprofit.model.enums.ItemStatus;
@@ -25,8 +24,8 @@ public class ClothingItem {
     @JoinColumn(name = "donation_id", nullable = false)
     private ClothesDonation donation;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "clothing_type", nullable = false)
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "clothing_type", nullable = false, foreignKey = @ForeignKey(ConstraintMode.NO_CONSTRAINT))
     private ClothingCategory category;
 
     @Enumerated(EnumType.STRING)
