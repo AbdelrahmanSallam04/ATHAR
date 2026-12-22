@@ -206,7 +206,7 @@ public class VolunteerEventsController {
             view.setOnAction(e -> CertificateDialog.show(eventList, certificate));
             actions.getChildren().add(0, view);
         } else {
-            Button log = button(hours == null ? "Log my hours" : "Change hours", "mdi2c-clock-edit-outline",
+            Button log = button(hours == null ? "Log my hours" : "Change hours", "mdi2p-pencil-outline",
                     hours == null ? "btn-primary" : "btn-secondary");
             log.setOnAction(e -> chooseHours(application, hours, log));
             actions.getChildren().add(0, log);

@@ -43,7 +43,8 @@ public class ShellController {
             Map.entry("event-registration", "/com/nonprofit/view/event-registration.fxml"),
             Map.entry("announcements", "/com/nonprofit/view/announcements.fxml"),
             Map.entry("profile", "/com/nonprofit/view/profile.fxml"),
-            Map.entry("volunteer-profile", "/com/nonprofit/view/volunteer-profile.fxml"));
+            Map.entry("volunteer-profile", "/com/nonprofit/view/volunteer-profile.fxml"),
+            Map.entry("volunteer-directory", "/com/nonprofit/view/volunteer-directory.fxml"));
 
     @FXML private ToggleGroup navGroup;
     @FXML private ToggleButton dashboardNav;
@@ -57,6 +58,7 @@ public class ShellController {
     @FXML private ToggleButton announcementsNav;
     @FXML private ToggleButton profileNav;
     @FXML private ToggleButton volunteerProfileNav;
+    @FXML private ToggleButton volunteerDirectoryNav;
     @FXML private Label pageTitle;
     @FXML private VBox contentArea;
     @FXML private ImageView logoImage;
@@ -142,6 +144,7 @@ public class ShellController {
         setNavVisible(communicationsNav,
                 isDonor || isBeneficiary || "VOLUNTEER".equals(role) || "ADMIN".equals(role));
         setNavVisible(eventsNav, isEventManager);
+        setNavVisible(volunteerDirectoryNav, isEventManager);
         setNavVisible(volunteerNav, "VOLUNTEER".equals(role));
         // Donors buy fundraiser tickets, beneficiaries register for workshops
         setNavVisible(eventRegistrationNav, isDonor || isBeneficiary);
