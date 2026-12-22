@@ -51,6 +51,11 @@ public class AvailabilityGrid extends GridPane {
         return selected;
     }
 
+    /** Runs the action whenever a box is ticked or cleared. */
+    public void onChange(Runnable action) {
+        boxes.values().forEach(box -> box.selectedProperty().addListener((obs, was, is) -> action.run()));
+    }
+
     public void setSelected(Set<Availability> selected) {
         boxes.forEach((slot, box) -> box.setSelected(selected.contains(slot)));
     }

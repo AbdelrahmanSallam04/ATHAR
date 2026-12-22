@@ -12,8 +12,10 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
 
 import java.io.IOException;
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * Controller for volunteer-setup.fxml: three short steps shown once, right after a volunteer
@@ -21,7 +23,7 @@ import java.util.Set;
  */
 public class VolunteerSetupController {
 
-    private record Step(String title, String hint, Node editor) {
+    private record Step(String title, String hint, Node editor, Supplier<Collection<?>> chosen) {
     }
 
     @FXML private Label stepLabel;
@@ -37,13 +39,19 @@ public class VolunteerSetupController {
     private final ChipGroup preferences = new ChipGroup(VolunteerService.EVENT_TYPES);
     private final AvailabilityGrid availability = new AvailabilityGrid();
     private final List<Step> steps = List.of(
-            new Step("What can you help with?", "Choose your skills. We use them to suggest tasks that suit you.", skills),
-            new Step("Which events do you enjoy?", "You can still apply to any event you like.", preferences),
-            new Step("When are you usually free?", "Tick the times that suit you in a normal week.", availability));
+            new Step("What can you help with?", "Choose your skills. We use them to suggest tasks that suit you.", skills,
+                    skills::getSelected),
+            new Step("Which events do you enjoy?", "You can still apply to any event you like.", preferences,
+                    preferences::getSelected),
+            new Step("When are you usually free?", "Tick the times that suit you in a normal week.", availability,
+                    availability::getSelected));
     private int current;
 
     @FXML
     private void initialize() {
+        skills.onChange(this::updateContinue);
+        preferences.onChange(this::updateContinue);
+        availability.onChange(this::updateContinue);
         showStep();
     }
 
@@ -55,6 +63,12 @@ public class VolunteerSetupController {
         editorPane.getChildren().setAll(step.editor());
         continueButton.setText(current == steps.size() - 1 ? "Finish" : "Continue");
         errorLabel.setText("");
+        updateContinue();
+    }
+
+    /** Continue needs a choice; "Set up later" is the way to skip a step. */
+    private void updateContinue() {
+        continueButton.setDisable(steps.get(current).chosen().get().isEmpty());
     }
 
     /** Leaves this step empty and moves on. */
@@ -101,7 +115,12 @@ public class VolunteerSetupController {
     }
 
     private void setBusy(boolean busy) {
+        editorPane.setDisable(busy);
         laterButton.setDisable(busy);
-        continueButton.setDisable(busy);
+        if (busy) {
+            continueButton.setDisable(true);
+        } else {
+            updateContinue();
+        }
     }
 }

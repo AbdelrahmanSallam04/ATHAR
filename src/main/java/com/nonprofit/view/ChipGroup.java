@@ -26,6 +26,11 @@ public class ChipGroup extends FlowPane {
         chips().forEach(chip -> chip.setSelected(selected.stream().anyMatch(chip.getText()::equalsIgnoreCase)));
     }
 
+    /** Runs the action whenever a chip is switched on or off. */
+    public void onChange(Runnable action) {
+        chips().forEach(chip -> chip.selectedProperty().addListener((obs, was, is) -> action.run()));
+    }
+
     private List<ToggleButton> chips() {
         return getChildren().stream().map(ToggleButton.class::cast).toList();
     }
