@@ -24,27 +24,15 @@ public class AuthService {
 
     /**
      * Registers a new user based on their chosen role and role-specific fields.
+     * Only donors, volunteers and beneficiaries can sign up themselves: manager accounts
+     * are created by an admin through IAdminService.
      */
     public User registerUser(String name, String contactInfo, String plainPassword, String role,
                              List<String> skills, List<String> preferences) {
-        if (name == null || name.trim().isEmpty()) {
-            throw new IllegalArgumentException("Name is required.");
-        }
-        if (contactInfo == null || contactInfo.trim().isEmpty()) {
-            throw new IllegalArgumentException("Contact info is required.");
-        }
-        if (plainPassword == null || plainPassword.length() < 6) {
-            throw new IllegalArgumentException("Password must be at least 6 characters long.");
-        }
         if (role == null || role.trim().isEmpty()) {
             throw new IllegalArgumentException("Role is required.");
         }
-
-        String normalizedContact = contactInfo.trim().toLowerCase();
-        if (userRepository.existsByContactInfo(normalizedContact)) {
-            throw new IllegalStateException("An account with this contact information already exists.");
-        }
-
+        String normalizedContact = checkNewAccount(name, contactInfo, plainPassword);
         String passwordHash = SecurityUtil.hashPassword(plainPassword);
         String normalizedRole = role.trim().toUpperCase();
 
@@ -61,13 +49,32 @@ public class AuthService {
                 yield volunteer;
             }
             case "BENEFICIARY" -> new Beneficiary(name.trim(), normalizedContact, passwordHash);
-            case "EVENT_MANAGER" -> new EventManager(name.trim(), normalizedContact, passwordHash);
-            case "BENEFICIARY_MANAGER" -> new BeneficiaryManager(name.trim(), normalizedContact, passwordHash);
-            default -> throw new IllegalArgumentException("Unsupported user role: " + role);
+            default -> throw new IllegalArgumentException("You can't sign up with the role: " + role);
         };
 
         userRepository.save(user);
         return user;
+    }
+
+    /**
+     * Checks the details of a new account, whoever creates it, and returns the contact info
+     * as it is saved (trimmed, lower case).
+     */
+    public String checkNewAccount(String name, String contactInfo, String plainPassword) {
+        if (name == null || name.trim().isEmpty()) {
+            throw new IllegalArgumentException("Name is required.");
+        }
+        if (contactInfo == null || contactInfo.trim().isEmpty()) {
+            throw new IllegalArgumentException("Contact info is required.");
+        }
+        if (plainPassword == null || plainPassword.length() < 6) {
+            throw new IllegalArgumentException("Password must be at least 6 characters long.");
+        }
+        String normalizedContact = contactInfo.trim().toLowerCase();
+        if (userRepository.existsByContactInfo(normalizedContact)) {
+            throw new IllegalStateException("An account with this contact information already exists.");
+        }
+        return normalizedContact;
     }
 
     /**
@@ -88,6 +95,10 @@ public class AuthService {
 
         if (!SecurityUtil.verifyPassword(plainPassword, user.getPasswordHash())) {
             throw new IllegalArgumentException("Invalid contact info or password.");
+        }
+        // Checked after the password, so this message does not reveal which accounts exist
+        if (!user.isActive()) {
+            throw new IllegalStateException("This account has been deactivated. Contact the administrator.");
         }
 
         return user;

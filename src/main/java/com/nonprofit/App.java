@@ -2,6 +2,7 @@ package com.nonprofit;
 
 import com.nonprofit.controller.ShellController;
 import com.nonprofit.repository.LookupRepository;
+import com.nonprofit.service.AdminSetup;
 import com.nonprofit.util.DatabaseConnection;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
@@ -27,6 +28,8 @@ public class App extends Application {
                 // The first start fills the lists that saved donations and requests refer to
                 new LookupRepository().findFoodTypes();
                 new LookupRepository().findClothingCategories();
+                // Creates the first admin from db/.env if there is none yet
+                AdminSetup.ensureAdminExists();
             } catch (Throwable t) {
                 System.err.println("Notice: Database SessionFactory init deferred: " + t.getMessage());
             }

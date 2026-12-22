@@ -80,6 +80,14 @@ public class DashboardController implements ShellAware {
                 announcementsCardDesc.setText("Send a post to volunteers only, or to volunteers and donors.");
                 setCardVisible(announcementsCard, true);
             }
+            case "ADMIN" -> {
+                primaryTarget = "admin";
+                primaryCardIcon.setIconLiteral("mdi2s-shield-account-outline");
+                primaryCardTitle.setText("Administration");
+                primaryCardDesc.setText("Create event and beneficiary manager accounts, and deactivate accounts that should no longer sign in.");
+                primaryCardBtn.setText("Manage accounts");
+                setCardVisible(profileCard, false);
+            }
             case "VOLUNTEER" -> {
                 primaryTarget = "volunteer-events";
                 primaryCardIcon.setIconLiteral("mdi2h-hand-heart-outline");

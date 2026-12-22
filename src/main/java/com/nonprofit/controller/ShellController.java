@@ -1,5 +1,6 @@
 package com.nonprofit.controller;
 
+import com.nonprofit.model.Admin;
 import com.nonprofit.model.User;
 import com.nonprofit.service.EventReminders;
 import com.nonprofit.util.UserSession;
@@ -47,6 +48,7 @@ public class ShellController {
             Map.entry("volunteer-profile", "/com/nonprofit/view/volunteer-profile.fxml"),
             Map.entry("volunteer-directory", "/com/nonprofit/view/volunteer-directory.fxml"),
             Map.entry("donors", "/com/nonprofit/view/donors.fxml"),
+            Map.entry("admin", "/com/nonprofit/view/admin.fxml"),
             Map.entry("skills", "/com/nonprofit/view/lookup-list.fxml"),
             Map.entry("food-types", "/com/nonprofit/view/lookup-list.fxml"),
             Map.entry("clothing-types", "/com/nonprofit/view/lookup-list.fxml"));
@@ -68,6 +70,7 @@ public class ShellController {
     @FXML private ToggleButton skillsNav;
     @FXML private ToggleButton foodTypesNav;
     @FXML private ToggleButton clothingTypesNav;
+    @FXML private ToggleButton adminNav;
     @FXML private Label pageTitle;
     @FXML private VBox contentArea;
     @FXML private ImageView logoImage;
@@ -161,6 +164,8 @@ public class ShellController {
         setNavVisible(announcementsNav, isEventManager || isBeneficiaryManager);
         setNavVisible(profileNav, isDonor);
         setNavVisible(volunteerProfileNav, "VOLUNTEER".equals(role));
+        // Only a real admin account (not just an ADMIN role string) sees the admin page
+        setNavVisible(adminNav, user instanceof Admin);
     }
 
     private static void setNavVisible(ToggleButton button, boolean visible) {

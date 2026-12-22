@@ -1,5 +1,6 @@
 package com.nonprofit.controller;
 
+import com.nonprofit.pattern.proxy.AccessDeniedException;
 import javafx.concurrent.Task;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -26,7 +27,8 @@ final class Background {
             Throwable error = task.getException();
             // Exact types only: Hibernate errors can be subclasses of these
             boolean brokenRule = error.getClass() == IllegalArgumentException.class
-                    || error.getClass() == IllegalStateException.class;
+                    || error.getClass() == IllegalStateException.class
+                    || error instanceof AccessDeniedException;
             if (!brokenRule) {
                 error.printStackTrace();
             }

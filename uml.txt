@@ -542,6 +542,9 @@ classDiagram
             #String contactInfo
             #List~Address~ savedAddresses
             -ICommunication communicationPreference
+            -Boolean active
+            +isActive() boolean
+            +setActive(active: boolean)
             +addAddress(address: Address)
             +update(event: Event, message: String)
         }
@@ -610,10 +613,7 @@ classDiagram
             +undoLastAction()
         }
 
-        class Admin {
-            +createEventManager(name: String, contactInfo: String) EventManager
-            +createBeneficiaryManager(name: String, contactInfo: String) BeneficiaryManager
-        }
+        class Admin
 
         class Address {
             -String locationType
@@ -882,6 +882,42 @@ classDiagram
     }
 
     %% =====================================================================
+    %%  Administration — Proxy (Protection)
+    %% =====================================================================
+    namespace Administration {
+        class IAdminService {
+            <<interface>>
+            +createEventManager(name: String, contactInfo: String, password: String) EventManager
+            +createBeneficiaryManager(name: String, contactInfo: String, password: String) BeneficiaryManager
+            +listUsers() List~User~
+            +deactivateUser(userId: Long) User
+            +reactivateUser(userId: Long) User
+        }
+
+        class AdminService {
+            <<realSubject>>
+            +createEventManager(name: String, contactInfo: String, password: String) EventManager
+            +createBeneficiaryManager(name: String, contactInfo: String, password: String) BeneficiaryManager
+            +listUsers() List~User~
+            +deactivateUser(userId: Long) User
+            +reactivateUser(userId: Long) User
+        }
+
+        class AdminServiceProxy {
+            <<proxy>>
+            -IAdminService realService
+            +AdminServiceProxy(realService: IAdminService)
+            +createEventManager(name: String, contactInfo: String, password: String) EventManager
+            +createBeneficiaryManager(name: String, contactInfo: String, password: String) BeneficiaryManager
+            +listUsers() List~User~
+            +deactivateUser(userId: Long) User
+            +reactivateUser(userId: Long) User
+            -guard(action: String, call: Supplier, done: Function) T
+            -audit(outcome: String, text: String)
+        }
+    }
+
+    %% =====================================================================
     %%  Manager actions — Command
     %% =====================================================================
     namespace Commands {
@@ -1002,6 +1038,7 @@ classDiagram
     note for Ticket "Split by who holds the ticket<br>DonorTicket: Fundraiser only, paid (basePrice = the fundraiser's ticketPrice, plus tax) through a PaymentCreator<br>BeneficiaryTicket: Workshop only, free (to count attendees)<br>VolunteerTicket: any event, free, issued when the volunteer's application is approved; not counted in capacity<br>Hooks: getPrice() returns 0 and countsTowardCapacity() returns true unless a subclass overrides them"
     note for Event "Context: constructor creates all states once<br>draftState = new DraftState(this) ... cancelledState = new CancelledState(this)<br>currentState = draftState<br>isFull(): counts only tickets whose countsTowardCapacity() is true (volunteer tickets are not counted)"
     note for IMatchingStrategy "Strategy: the event manager picks how volunteers are ranked for a task<br>Scores go from 0 to 1. Best overall = 50% skills + 30% availability + 20% preference<br>Low scores are warnings only: the manager still decides"
+    note for AdminServiceProxy "Protection Proxy: AdminServiceProxy and AdminService share IAdminService; clients only hold IAdminService<br>Every call: check the signed-in user is an Admin → forward to AdminService → log the call<br>e.g. listUsers() { guard('see the list of users', realService::listUsers) }<br>Not an admin: log the refusal and throw; AdminService is never reached"
     note for VolunteerTicket "The volunteer logs their own hours after the event is completed, if they attended<br>Certificate needs: event completed, attended, hours logged. Hours are locked while a certificate exists"
     note for DatabaseConnection "Singleton: one SessionFactory for the whole app (expensive to build, meant to exist once)<br>Private constructor; getInstance() creates the instance on the first call and returns the same one after<br>Clients only call openSession(); the SessionFactory never leaves the class<br>Every repository opens its sessions through DatabaseConnection.getInstance()"
 
@@ -1129,8 +1166,6 @@ classDiagram
     User <|-- BeneficiaryManager
     User <|-- Admin
     User "1" *-- "*" Address : saved addresses
-    Admin ..> EventManager : creates
-    Admin ..> BeneficiaryManager : creates
     EventManager "1" --> "*" Event : manages
     Donor "1" *-- "*" Donation : makes / donated by
     User --> ICommunication : preference
@@ -1202,6 +1237,16 @@ classDiagram
     AllBeneficiariesReportDecorator <|-- FinancialAidReportDecorator : extends
     AllBeneficiariesReportDecorator <|-- FoodAidReportDecorator : extends
     AllBeneficiariesReportDecorator <|-- ClothingAidReportDecorator : extends
+
+    %% =====================================================================
+    %%  Relationships — Administration (Proxy)
+    %% =====================================================================
+    IAdminService <|.. AdminService : real subject
+    IAdminService <|.. AdminServiceProxy : proxy
+    AdminServiceProxy --> AdminService : checks access, then forwards to
+    Admin --> IAdminService : works through (given the proxy)
+    AdminService ..> EventManager : creates
+    AdminService ..> BeneficiaryManager : creates
 
     %% =====================================================================
     %%  Relationships — Commands

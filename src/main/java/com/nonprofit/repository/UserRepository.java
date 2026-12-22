@@ -97,6 +97,35 @@ public class UserRepository {
         }
     }
 
+    /** Turns an account on or off and returns the saved user. */
+    public User updateActive(Long userId, boolean active) {
+        Transaction tx = null;
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
+            tx = session.beginTransaction();
+            User user = session.get(User.class, userId);
+            if (user == null) {
+                throw new IllegalStateException("This account could not be found.");
+            }
+            user.setActive(active);
+            tx.commit();
+            return user;
+        } catch (RuntimeException e) {
+            if (tx != null && tx.isActive()) {
+                tx.rollback();
+            }
+            throw e;
+        }
+    }
+
+    /** Whether at least one admin account exists. */
+    public boolean adminExists() {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
+            return session.createQuery("SELECT COUNT(a) FROM Admin a", Long.class).getSingleResult() > 0;
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to check for an admin account: " + e.getMessage(), e);
+        }
+    }
+
     public boolean existsByContactInfo(String contactInfo) {
         return findByContactInfo(contactInfo).isPresent();
     }
