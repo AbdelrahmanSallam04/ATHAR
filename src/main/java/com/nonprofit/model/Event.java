@@ -14,10 +14,12 @@ import com.nonprofit.pattern.state.OngoingState;
 import com.nonprofit.pattern.state.OpenState;
 import jakarta.persistence.*;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Context of the State pattern, concrete subject of the Observer pattern
@@ -96,6 +98,10 @@ public abstract class Event implements IEventSubject {
     @Transient
     private final IEventState cancelledState = new CancelledState(this);
 
+    /** True once the reminder before the event was sent (null for events saved before reminders existed). */
+    @Column(name = "reminder_sent")
+    private Boolean reminderSent;
+
     /** Every ticket issued for this event (UML: Event *-- Ticket). Saved one by one. */
     @OneToMany(mappedBy = "event")
     private List<Ticket> tickets = new ArrayList<>();
@@ -144,7 +150,26 @@ public abstract class Event implements IEventSubject {
         this.capacity = capacity;
     }
 
+    /**
+     * Takes over the details of a newly planned event of the same type. Called by the states
+     * that allow editing; each event type adds its own fields.
+     */
+    public void copyDetails(Event changes) {
+        if (changes.capacity < getAttendeeCount()) {
+            throw new IllegalArgumentException(getAttendeeCount()
+                    + " people are already registered, so the capacity can't be lower than that.");
+        }
+        if (changes.date.getTime() != date.getTime()) {
+            reminderSent = false; // the new date gets its own reminder
+        }
+        setDetails(changes.name, changes.date, changes.location, changes.capacity);
+    }
+
     // ---------- State pattern: requests are passed to the current state ----------
+
+    public void edit(Event changes) {
+        getCurrentState().edit(changes);
+    }
 
     public void publish() {
         getCurrentState().publish();
@@ -410,6 +435,11 @@ public abstract class Event implements IEventSubject {
 
     public List<Certificate> getCertificates() {
         return Collections.unmodifiableList(certificates);
+    }
+
+    /** For messages, e.g. "Fri, Jan 8, 2027 at 10:00, Cairo office". */
+    public String getWhenAndWhere() {
+        return new SimpleDateFormat("EEE, MMM d, yyyy 'at' HH:mm", Locale.ENGLISH).format(date) + ", " + location;
     }
 
     /** Display name of the event type, e.g. "Workshop". */

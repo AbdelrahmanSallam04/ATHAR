@@ -27,9 +27,15 @@ public class EventScheduler {
 
     /** True if no booked event is at this location at the same time (to the minute) on that day. */
     public boolean isAvailable(Date date, String location) {
+        return isAvailable(date, location, null);
+    }
+
+    /** Like isAvailable, but the given event's own booking does not count (it is being moved). */
+    public boolean isAvailable(Date date, String location, Event moving) {
         refresh();
         for (Event booked : scheduledEvents) {
-            if (sameLocation(booked.getLocation(), location) && sameTime(booked.getDate(), date)) {
+            boolean own = moving != null && booked.getEventId().equals(moving.getEventId());
+            if (!own && sameLocation(booked.getLocation(), location) && sameTime(booked.getDate(), date)) {
                 return false;
             }
         }

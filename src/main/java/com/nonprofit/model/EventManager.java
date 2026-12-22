@@ -46,6 +46,10 @@ public class EventManager extends User {
         return getEventFacade().createEvent(creator, name, date, location, capacity);
     }
 
+    public void editEvent(Event event, EventCreator creator, String name, Date date, String location, int capacity) {
+        getEventFacade().editEvent(event, creator, name, date, location, capacity);
+    }
+
     public void publishEvent(Event event) {
         getEventFacade().publishEvent(event);
     }

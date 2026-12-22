@@ -23,8 +23,10 @@ import com.nonprofit.pattern.strategy.matching.VolunteerMatcher;
 import com.nonprofit.repository.EventRepository;
 import com.nonprofit.repository.VolunteeringRepository;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Date;
 import java.util.Date;
 import java.util.List;
 
@@ -90,6 +92,26 @@ public class EventService {
     public void announceNewEvent(Event event) {
         event.notifyPostObservers("New " + event.getTypeLabel().toLowerCase()
                 + " coming up, and we need volunteers! Apply from the Volunteer page.");
+    }
+
+    /**
+     * Reminds the attendees and accepted volunteers of every published event that starts within
+     * a day (Observer). Each event is reminded once, even with several copies of the app open.
+     */
+    public void sendDueReminders() {
+        Date now = new Date();
+        List<Long> due = eventRepository.findDueForReminder(now, Date.from(now.toInstant().plus(Duration.ofDays(1))));
+        if (due.isEmpty()) {
+            return;
+        }
+        for (Event event : getEvents()) {
+            boolean someoneToTell = !event.getAttendees().isEmpty() || !event.getAcceptedVolunteers().isEmpty();
+            if (due.contains(event.getEventId()) && someoneToTell && eventRepository.claimReminder(event)) {
+                String reminder = "Reminder: the event is on " + event.getWhenAndWhere() + ".";
+                event.notifyAttendees(reminder);
+                event.notifyAcceptedVolunteers(reminder);
+            }
+        }
     }
 
     // =====================================================================

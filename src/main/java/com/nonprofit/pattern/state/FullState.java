@@ -19,6 +19,16 @@ public class FullState implements IEventState {
     }
 
     @Override
+    public void edit(Event changes) {
+        event.copyDetails(changes);
+        // A higher capacity frees places: they are offered to the people waiting first
+        for (int places = event.getPlacesLeft(); places > 0 && !event.getWaitingList().isEmpty(); places--) {
+            TicketDesk.offerFreedPlace(event);
+        }
+        event.setState(event.isFull() ? event.getFullState() : event.getOpenState());
+    }
+
+    @Override
     public void publish() {
         throw new IllegalStateException("This event is already published.");
     }

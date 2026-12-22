@@ -1,6 +1,7 @@
 package com.nonprofit.controller;
 
 import com.nonprofit.model.User;
+import com.nonprofit.service.EventReminders;
 import com.nonprofit.util.UserSession;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -91,6 +92,7 @@ public class ShellController {
             }
         });
         navGroup.selectToggle(dashboardNav);
+        EventReminders.start();
     }
 
     /** Selects the sidebar item with the given key (its userData), e.g. "donations". */

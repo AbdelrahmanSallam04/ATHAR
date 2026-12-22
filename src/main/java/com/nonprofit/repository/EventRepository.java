@@ -10,6 +10,7 @@ import org.hibernate.Transaction;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Date;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
@@ -41,6 +42,18 @@ public class EventRepository {
      * waiting list. If saving fails the error reaches the screen, which reloads the events.
      */
     public <T> T applyAndSave(Event event, Supplier<T> action) {
+        return applyAndSave(event, action, false);
+    }
+
+    /** Like applyAndSave, and also saves the event's edited details. */
+    public void editAndSave(Event event, Event changes) {
+        applyAndSave(event, () -> {
+            event.edit(changes);
+            return null;
+        }, true);
+    }
+
+    private <T> T applyAndSave(Event event, Supplier<T> action, boolean details) {
         List<Ticket> before = new ArrayList<>(event.getTickets());
         Set<Ticket> attendedBefore = Collections.newSetFromMap(new IdentityHashMap<>());
         before.stream().filter(Ticket::isAttended).forEach(attendedBefore::add);
@@ -52,7 +65,7 @@ public class EventRepository {
         List<Ticket> cancelled = before.stream().filter(t -> !containsSame(after, t)).toList();
         List<Ticket> attended = after.stream()
                 .filter(t -> t.isAttended() && !attendedBefore.contains(t) && t.getTicketId() != null).toList();
-        saveStateChanges(event, issued, cancelled, attended);
+        saveStateChanges(event, issued, cancelled, attended, details);
         return result;
     }
 
@@ -72,12 +85,40 @@ public class EventRepository {
         }
     }
 
+    /** Published events between these times that have not had their reminder yet. */
+    public List<Long> findDueForReminder(Date from, Date to) {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            return session.createQuery("select e.eventId from Event e where e.status in :published "
+                            + "and e.date > :from and e.date <= :to and coalesce(e.reminderSent, false) = false", Long.class)
+                    .setParameter("published", List.of(EventStatus.OPEN, EventStatus.FULL))
+                    .setParameter("from", from)
+                    .setParameter("to", to)
+                    .getResultList();
+        }
+    }
+
+    /** Marks the reminder as sent. False if another open copy of the app was first. */
+    public boolean claimReminder(Event event) {
+        int[] changed = new int[1];
+        inTransaction(session -> changed[0] = session.createNativeMutationQuery(
+                        "update event set reminder_sent = true where event_id = :id and coalesce(reminder_sent, false) = false")
+                .setParameter("id", event.getEventId())
+                .executeUpdate());
+        return changed[0] == 1;
+    }
+
     /**
      * Saves what a State pattern action changed, all in one transaction: the status, the
      * tickets issued, cancelled or marked attended, and the waiting list (rewritten in order).
      */
-    public void saveStateChanges(Event event, List<Ticket> issued, List<Ticket> cancelled, List<Ticket> attended) {
+    private void saveStateChanges(Event event, List<Ticket> issued, List<Ticket> cancelled, List<Ticket> attended,
+                                  boolean details) {
         inTransaction(session -> {
+            if (details) {
+                // Checked again against the saved tickets: someone may have registered in the meantime
+                session.find(Event.class, event.getEventId()).copyDetails(event);
+                session.flush();
+            }
             writeStatus(session, event);
             for (Ticket ticket : issued) {
                 session.persist(ticket);

@@ -19,7 +19,7 @@ import java.util.Date;
  *  - AnnouncementPostObserver (Observer): announces the event to its audience
  *  - EventRepository: saves the result (stands in for IDatabase until the Proxy is added)
  *
- * Used by EventManager (create / publish / start / complete / cancel) and by donors and
+ * Used by EventManager (create / edit / publish / start / complete / cancel) and by donors and
  * beneficiaries (registerForEvent).
  */
 public class EventFacade {
@@ -51,14 +51,39 @@ public class EventFacade {
             throw new IllegalArgumentException("Choose the event type.");
         }
         Event event = creator.planEvent(name, date, location, capacity); // checks the fields
-        if (!scheduler.isAvailable(event.getDate(), event.getLocation())) {
-            throw new IllegalArgumentException("Another event is already booked at "
-                    + event.getLocation() + " at that time. Choose another time or location.");
-        }
+        requireFreeSlot(event, null);
         event.addPostObserver(announcer);
         eventRepository.save(event);
         scheduler.book(event);
         return event;
+    }
+
+    /**
+     * Changes an event's details. The creator checks the new ones (and builds them as an event
+     * of the same type), the event's state decides whether editing is still allowed, and
+     * attendees and accepted volunteers are told if the date, time or place changed.
+     *
+     * @throws IllegalArgumentException if a field is invalid, the location is taken at that
+     *                                  time or more people are registered than the new capacity
+     */
+    public void editEvent(Event event, EventCreator creator, String name, Date date, String location, int capacity) {
+        Event changes = creator.planEvent(name, date, location, capacity);
+        requireFreeSlot(changes, event);
+        boolean moved = changes.getDate().getTime() != event.getDate().getTime()
+                || !changes.getLocation().equals(event.getLocation());
+        eventRepository.editAndSave(event, changes);
+        if (moved) {
+            String news = "The date or place has changed. The event is now on " + event.getWhenAndWhere() + ".";
+            event.notifyAttendees(news);
+            event.notifyAcceptedVolunteers(news);
+        }
+    }
+
+    private void requireFreeSlot(Event wanted, Event moving) {
+        if (!scheduler.isAvailable(wanted.getDate(), wanted.getLocation(), moving)) {
+            throw new IllegalArgumentException("Another event is already booked at "
+                    + wanted.getLocation() + " at that time. Choose another time or location.");
+        }
     }
 
     /** Draft -> Open: registration opens and volunteers and donors are told. */

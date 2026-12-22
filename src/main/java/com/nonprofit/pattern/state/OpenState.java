@@ -19,6 +19,12 @@ public class OpenState implements IEventState {
     }
 
     @Override
+    public void edit(Event changes) {
+        event.copyDetails(changes);
+        event.setState(event.isFull() ? event.getFullState() : event.getOpenState());
+    }
+
+    @Override
     public void publish() {
         throw new IllegalStateException("This event is already published.");
     }

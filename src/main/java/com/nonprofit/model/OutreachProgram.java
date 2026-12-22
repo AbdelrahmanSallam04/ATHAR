@@ -1,12 +1,14 @@
 package com.nonprofit.model;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.DynamicUpdate;
 
 /**
  * Outreach program event (UML: OutreachProgram extends Event): field work in a target area.
  * Product of the Factory Method: created by OutreachProgramCreator.
  */
 @Entity
+@DynamicUpdate // editing writes only what changed, never a status or total another user just saved
 @Table(name = "outreach_program")
 public class OutreachProgram extends Event {
 
@@ -25,6 +27,12 @@ public class OutreachProgram extends Event {
     @Override
     public Ticket createTicket(User user) {
         throw new IllegalArgumentException("Outreach programs have no attendee registration.");
+    }
+
+    @Override
+    public void copyDetails(Event changes) {
+        super.copyDetails(changes);
+        targetArea = ((OutreachProgram) changes).targetArea;
     }
 
     @Override

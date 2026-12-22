@@ -1,5 +1,6 @@
 package com.nonprofit.pattern.state;
 
+import com.nonprofit.model.Event;
 import com.nonprofit.model.Ticket;
 import com.nonprofit.model.User;
 import com.nonprofit.model.enums.EventStatus;
@@ -17,6 +18,9 @@ import com.nonprofit.pattern.factory.payment.PaymentCreator;
  * Lifecycle: Draft -> Open <-> Full -> Ongoing -> Completed, and Draft / Open / Full -> Cancelled.
  */
 public interface IEventState {
+
+    /** Changes the event's details to those of the given newly planned event, until the event starts. */
+    void edit(Event changes);
 
     /** Opens registration and announces the event to volunteers and donors. */
     void publish();

@@ -20,6 +20,11 @@ public class CancelledState implements IEventState {
     }
 
     @Override
+    public void edit(Event changes) {
+        throw new IllegalStateException("The event was cancelled, so its details can't be changed.");
+    }
+
+    @Override
     public void publish() {
         throw new IllegalStateException(REFUSAL);
     }

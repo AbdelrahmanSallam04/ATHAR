@@ -20,6 +20,11 @@ public class CompletedState implements IEventState {
     }
 
     @Override
+    public void edit(Event changes) {
+        throw new IllegalStateException("The event is over, so its details can't be changed.");
+    }
+
+    @Override
     public void publish() {
         throw new IllegalStateException(REFUSAL);
     }

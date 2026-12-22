@@ -19,6 +19,11 @@ public class OngoingState implements IEventState {
     }
 
     @Override
+    public void edit(Event changes) {
+        throw new IllegalStateException("The event has started, so its details can't be changed.");
+    }
+
+    @Override
     public void publish() {
         throw new IllegalStateException("This event has already started.");
     }

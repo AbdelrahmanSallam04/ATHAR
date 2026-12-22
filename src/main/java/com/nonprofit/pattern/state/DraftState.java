@@ -19,6 +19,11 @@ public class DraftState implements IEventState {
     }
 
     @Override
+    public void edit(Event changes) {
+        event.copyDetails(changes);
+    }
+
+    @Override
     public void publish() {
         event.setState(event.getOpenState());
         event.notifyPostObservers("Registration is now open!");

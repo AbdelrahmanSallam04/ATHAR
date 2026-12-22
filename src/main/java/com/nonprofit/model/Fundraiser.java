@@ -4,6 +4,7 @@ import com.nonprofit.model.enums.EventStatus;
 import com.nonprofit.pattern.template.donation.MoneyDonation;
 import jakarta.persistence.*;
 import org.hibernate.Hibernate;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -15,6 +16,7 @@ import java.util.List;
  * Donors attend with a paid DonorTicket priced at {@link #ticketPrice} plus tax.
  */
 @Entity
+@DynamicUpdate // editing writes only what changed, never a status or total another user just saved
 @Table(name = "fundraiser")
 public class Fundraiser extends Event {
 
@@ -66,6 +68,13 @@ public class Fundraiser extends Event {
         if (Hibernate.isInitialized(donations)) {
             donations.add(donation);
         }
+    }
+
+    @Override
+    public void copyDetails(Event changes) {
+        super.copyDetails(changes);
+        targetAmount = ((Fundraiser) changes).targetAmount;
+        ticketPrice = ((Fundraiser) changes).ticketPrice;
     }
 
     @Override

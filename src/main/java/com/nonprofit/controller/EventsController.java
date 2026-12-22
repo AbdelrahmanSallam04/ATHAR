@@ -3,11 +3,14 @@ package com.nonprofit.controller;
 import com.nonprofit.model.Certificate;
 import com.nonprofit.model.Event;
 import com.nonprofit.model.EventManager;
+import com.nonprofit.model.Fundraiser;
+import com.nonprofit.model.OutreachProgram;
 import com.nonprofit.model.Ticket;
 import com.nonprofit.model.User;
 import com.nonprofit.model.Volunteer;
 import com.nonprofit.model.VolunteerApplication;
 import com.nonprofit.model.VolunteerTicket;
+import com.nonprofit.model.Workshop;
 import com.nonprofit.model.enums.EventStatus;
 import com.nonprofit.pattern.factory.event.EventCreator;
 import com.nonprofit.pattern.factory.event.FundraiserCreator;
@@ -42,12 +45,15 @@ import javafx.scene.layout.VBox;
 import javafx.stage.WindowEvent;
 import org.kordamp.ikonli.javafx.FontIcon;
 
+import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -267,6 +273,11 @@ public class EventsController {
             }
         }
         if (status == EventStatus.DRAFT || status.isPublished()) {
+            Button edit = new Button("Edit");
+            edit.setGraphic(new FontIcon("mdi2p-pencil-outline"));
+            edit.getStyleClass().add("btn-secondary");
+            edit.setOnAction(e -> showEventForm(event));
+            actions.getChildren().add(edit);
             Button cancel = new Button("Cancel event");
             cancel.getStyleClass().add("btn-ghost");
             cancel.setOnAction(e -> confirmCancel(event, status, cancel));
@@ -909,6 +920,11 @@ public class EventsController {
 
     @FXML
     private void onCreateEvent() {
+        showEventForm(null);
+    }
+
+    /** The form for a new event, or for changing the given one (everything except its type). */
+    private void showEventForm(Event editing) {
         ComboBox<String> type = new ComboBox<>(FXCollections.observableArrayList(
                 TYPE_FUNDRAISER, TYPE_WORKSHOP, TYPE_OUTREACH));
         type.getSelectionModel().select(TYPE_FUNDRAISER);
@@ -935,6 +951,25 @@ public class EventsController {
         materials.setPromptText("Optional");
         TextField targetArea = new TextField();
         targetArea.setPromptText("e.g. Imbaba, Giza");
+        if (editing != null) {
+            type.setValue(editing.getTypeLabel());
+            type.setDisable(true);
+            name.setText(editing.getName());
+            LocalDateTime when = LocalDateTime.ofInstant(Instant.ofEpochMilli(editing.getDate().getTime()), ZoneId.systemDefault());
+            date.setValue(when.toLocalDate());
+            time.setText(when.toLocalTime().truncatedTo(ChronoUnit.MINUTES).toString());
+            location.setText(editing.getLocation());
+            capacity.getValueFactory().setValue(editing.getCapacity());
+            if (editing instanceof Fundraiser fundraiser) {
+                targetAmount.setText(plain(fundraiser.getTargetAmount()));
+                ticketPrice.setText(plain(fundraiser.getTicketPrice()));
+            } else if (editing instanceof Workshop workshop) {
+                instructor.setText(workshop.getInstructor());
+                materials.setText(workshop.getMaterials());
+            } else if (editing instanceof OutreachProgram program) {
+                targetArea.setText(program.getTargetArea());
+            }
+        }
 
         GridPane form = new GridPane();
         form.setHgap(16);
@@ -965,7 +1000,10 @@ public class EventsController {
         Label error = new Label();
         error.getStyleClass().add("error-text");
         error.setWrapText(true);
-        Label note = new Label("Volunteers are notified as soon as you create the event. Publish it later to announce it to donors too.");
+        Label note = new Label(editing == null
+                ? "Volunteers are notified as soon as you create the event. Publish it later to announce it to donors too."
+                : "Attendees and approved volunteers are told if the date, time or place changes."
+                        + (editing instanceof Fundraiser ? " A new ticket price applies only to new tickets." : ""));
         note.getStyleClass().add("caption");
         note.setWrapText(true);
 
@@ -976,10 +1014,11 @@ public class EventsController {
         Dialog<Event> dialog = new Dialog<>();
         dialog.initOwner(eventList.getScene().getWindow());
         dialog.getDialogPane().getStylesheets().addAll(eventList.getScene().getStylesheets());
-        dialog.setTitle("Create event");
-        dialog.setHeaderText("New event");
+        dialog.setTitle(editing == null ? "Create event" : "Edit event");
+        dialog.setHeaderText(editing == null ? "New event" : "Edit “" + editing.getName() + "”");
         dialog.getDialogPane().setContent(content);
-        ButtonType createType = new ButtonType("Create and notify volunteers", ButtonBar.ButtonData.OK_DONE);
+        ButtonType createType = new ButtonType(editing == null ? "Create and notify volunteers" : "Save changes",
+                ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, createType);
 
         stayOpenWhileSaving(dialog);
@@ -997,7 +1036,13 @@ public class EventsController {
                 String place = location.getText();
                 int seats = capacity.getValue();
                 Background.save(dialog.getDialogPane(), create,
-                        () -> requireManager().createEvent(creator, eventName, when, place, seats), dialog::setResult,
+                        () -> {
+                            if (editing == null) {
+                                return requireManager().createEvent(creator, eventName, when, place, seats);
+                            }
+                            requireManager().editEvent(editing, creator, eventName, when, place, seats);
+                            return editing;
+                        }, dialog::setResult,
                         "The event could not be saved. Check your connection and try again.", error::setText);
             } catch (IllegalArgumentException ex) {
                 error.setText(ex.getMessage());
@@ -1009,7 +1054,13 @@ public class EventsController {
         dialog.setResultConverter(button -> null);
         DialogSize.fit(dialog, type.valueProperty(), error.textProperty());
 
-        dialog.showAndWait().ifPresent(event -> {
+        java.util.Optional<Event> saved = dialog.showAndWait();
+        if (editing != null) {
+            showEvents(); // also after a failed save, so the list shows what is really saved
+            saved.ifPresent(event -> Toast.success(eventList, "“" + event.getName() + "” was updated."));
+            return;
+        }
+        saved.ifPresent(event -> {
             statusFilter.getSelectionModel().select(SHOW_ALL);
             showEvents();
             // Automatic announcement to volunteers (Observer), off the UI thread
@@ -1020,6 +1071,11 @@ public class EventsController {
                     "“" + event.getName() + "” was created and announced to volunteers."),
                     "The event was created, but volunteers could not be notified.");
         });
+    }
+
+    /** 50000.0 as "50000", so it can be edited. */
+    private static String plain(double amount) {
+        return BigDecimal.valueOf(amount).stripTrailingZeros().toPlainString();
     }
 
     /** Picks the concrete creator for the chosen event type (Factory Method). */
