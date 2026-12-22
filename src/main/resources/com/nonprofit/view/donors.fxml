@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.nonprofit.controller.DonorsController"
+      spacing="24">
+
+    <VBox spacing="4">
+        <Label text="Donors" styleClass="h2"/>
+        <Label text="Everyone with a donor account and what they gave. Select a donor to see their donations."
+               styleClass="caption" wrapText="true"/>
+    </VBox>
+
+    <VBox styleClass="card" spacing="14">
+        <HBox spacing="12" alignment="CENTER_LEFT">
+            <TextField fx:id="searchField" promptText="Search by name or contact" styleClass="search-field"/>
+            <Label fx:id="countLabel" styleClass="caption"/>
+        </HBox>
+        <TableView fx:id="donorTable" prefHeight="300">
+            <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+            <columns>
+                <TableColumn fx:id="nameColumn" text="Name"/>
+                <TableColumn fx:id="contactColumn" text="Contact"/>
+                <TableColumn fx:id="moneyColumn" text="Money given (EGP)"/>
+                <TableColumn fx:id="countColumn" text="Donations"/>
+                <TableColumn fx:id="lastColumn" text="Last donation"/>
+            </columns>
+        </TableView>
+    </VBox>
+
+    <VBox styleClass="card" spacing="14">
+        <Label fx:id="historyTitle" text="Donations" styleClass="h3"/>
+        <TableView fx:id="historyTable" prefHeight="260">
+            <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+            <columns>
+                <TableColumn fx:id="dateColumn" text="Date"/>
+                <TableColumn fx:id="typeColumn" text="Type"/>
+                <TableColumn fx:id="detailsColumn" text="Details" minWidth="260"/>
+                <TableColumn fx:id="methodColumn" text="Method"/>
+                <TableColumn fx:id="statusColumn" text="Status"/>
+            </columns>
+        </TableView>
+    </VBox>
+</VBox>

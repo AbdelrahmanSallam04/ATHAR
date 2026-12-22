@@ -9,6 +9,8 @@ import com.nonprofit.repository.UserRepository;
 import com.nonprofit.util.UserSession;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Business logic for the donor's profile: viewing and editing personal info,
@@ -24,6 +26,10 @@ public class ProfileService {
     private final DonationRepository donationRepository;
     private final UserRepository userRepository;
     private final CommunicationService communicationService = new CommunicationService();
+
+    /** One row of the Donors page. */
+    public record DonorSummary(Donor donor, List<Donation> donations, ProfileStats stats) {
+    }
 
     public ProfileService() {
         this(new DonorRepository(), new DonationRepository(), new UserRepository());
@@ -58,6 +64,16 @@ public class ProfileService {
 
     public List<Donation> getDonationHistory(Donor donor) {
         return donationRepository.findByDonor(donor.getId());
+    }
+
+    /** Every donor with their donations (newest first), for the beneficiary manager's Donors page. */
+    public List<DonorSummary> getDonorSummaries() {
+        Map<Long, List<Donation>> byDonor = donationRepository.findAll().stream()
+                .collect(Collectors.groupingBy(donation -> donation.getDonor().getId()));
+        return donorRepository.findAll().stream().map(donor -> {
+            List<Donation> donations = byDonor.getOrDefault(donor.getId(), List.of());
+            return new DonorSummary(donor, donations, calculateStats(donations));
+        }).toList();
     }
 
     public ProfileStats calculateStats(List<Donation> donations) {

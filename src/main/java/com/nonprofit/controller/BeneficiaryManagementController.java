@@ -9,11 +9,12 @@ import com.nonprofit.model.FoodNeed;
 import com.nonprofit.model.Need;
 import com.nonprofit.model.enums.ClothingCategory;
 import com.nonprofit.model.enums.ClothingSize;
-import com.nonprofit.model.enums.FoodType;
+import com.nonprofit.model.FoodType;
 import com.nonprofit.model.enums.GenderCategory;
 import com.nonprofit.model.enums.NeedStatus;
 import com.nonprofit.pattern.template.donation.Donation;
 import com.nonprofit.service.BeneficiaryService;
+import com.nonprofit.service.LookupService;
 import com.nonprofit.view.LoadingState;
 import com.nonprofit.view.Toast;
 import javafx.beans.property.SimpleStringProperty;
@@ -142,6 +143,7 @@ public class BeneficiaryManagementController {
     private final ObservableList<Donation> incomingMaster = FXCollections.observableArrayList();
     private final FilteredList<Donation> filteredIncoming = new FilteredList<>(incomingMaster, d -> true);
 
+    private List<FoodType> foodTypes = List.of();
     private Need selectedNeed;
     /** True while the stock filters are set for a selected need, so the stock is loaded once, not per filter. */
     private boolean settingFilters;
@@ -196,10 +198,11 @@ public class BeneficiaryManagementController {
 
         // Food filter
         foodTypeFilterCombo.getItems().add(ALL_FILTER);
-        for (FoodType ft : FoodType.values()) {
-            foodTypeFilterCombo.getItems().add(ft.name());
-        }
         foodTypeFilterCombo.setValue(ALL_FILTER);
+        Background.run(new LookupService()::getFoodTypes, types -> {
+            foodTypes = types;
+            types.forEach(type -> foodTypeFilterCombo.getItems().add(type.getDisplayName()));
+        }, "Food types could not be loaded. Check your connection and open this page again.", feedbackLabel::setText);
         foodTypeFilterCombo.valueProperty().addListener((obs, o, n) -> refreshAvailableFood());
         availableFoodList.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
 
@@ -403,7 +406,7 @@ public class BeneficiaryManagementController {
             return;
         }
         String raw = foodTypeFilterCombo.getValue();
-        FoodType filter = (raw == null || ALL_FILTER.equals(raw)) ? null : FoodType.valueOf(raw);
+        FoodType filter = foodTypes.stream().filter(type -> type.getDisplayName().equals(raw)).findFirst().orElse(null);
         loadStock(availableFoodList, () -> service.getAvailableFoodItems(filter), "food");
     }
 
@@ -501,7 +504,7 @@ public class BeneficiaryManagementController {
             financialAmountField.setText(formatQty(fn.getRequestedAmount()));
         } else if (selectedNeed instanceof FoodNeed foodNeed) {
             settingFilters = true;
-            foodTypeFilterCombo.setValue(foodNeed.getFoodType() != null ? foodNeed.getFoodType().name() : ALL_FILTER);
+            foodTypeFilterCombo.setValue(foodNeed.getFoodType() != null ? foodNeed.getFoodType().getDisplayName() : ALL_FILTER);
             settingFilters = false;
             refreshAvailableFood();
         } else if (selectedNeed instanceof ClothingNeed cn) {

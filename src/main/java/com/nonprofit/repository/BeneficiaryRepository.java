@@ -9,7 +9,7 @@ import com.nonprofit.model.enums.DonationStatus;
 import com.nonprofit.model.FinancialNeed;
 import com.nonprofit.model.FoodItem;
 import com.nonprofit.model.FoodNeed;
-import com.nonprofit.model.enums.FoodType;
+import com.nonprofit.model.FoodType;
 import com.nonprofit.model.enums.GenderCategory;
 import com.nonprofit.model.enums.ItemStatus;
 import com.nonprofit.model.Need;

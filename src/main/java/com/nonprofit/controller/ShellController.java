@@ -44,7 +44,9 @@ public class ShellController {
             Map.entry("announcements", "/com/nonprofit/view/announcements.fxml"),
             Map.entry("profile", "/com/nonprofit/view/profile.fxml"),
             Map.entry("volunteer-profile", "/com/nonprofit/view/volunteer-profile.fxml"),
-            Map.entry("volunteer-directory", "/com/nonprofit/view/volunteer-directory.fxml"));
+            Map.entry("volunteer-directory", "/com/nonprofit/view/volunteer-directory.fxml"),
+            Map.entry("donors", "/com/nonprofit/view/donors.fxml"),
+            Map.entry("lookup-list", "/com/nonprofit/view/lookup-list.fxml"));
 
     @FXML private ToggleGroup navGroup;
     @FXML private ToggleButton dashboardNav;
@@ -59,6 +61,8 @@ public class ShellController {
     @FXML private ToggleButton profileNav;
     @FXML private ToggleButton volunteerProfileNav;
     @FXML private ToggleButton volunteerDirectoryNav;
+    @FXML private ToggleButton donorsNav;
+    @FXML private ToggleButton lookupListNav;
     @FXML private Label pageTitle;
     @FXML private VBox contentArea;
     @FXML private ImageView logoImage;
@@ -140,6 +144,9 @@ public class ShellController {
                 isDonor || isBeneficiary || "VOLUNTEER".equals(role) || "ADMIN".equals(role));
         setNavVisible(eventsNav, isEventManager);
         setNavVisible(volunteerDirectoryNav, isEventManager);
+        setNavVisible(donorsNav, isBeneficiaryManager);
+        lookupListNav.setText(isBeneficiaryManager ? "Food types" : "Skills list");
+        setNavVisible(lookupListNav, isEventManager || isBeneficiaryManager);
         setNavVisible(volunteerNav, "VOLUNTEER".equals(role));
         // Donors buy fundraiser tickets, beneficiaries register for workshops
         setNavVisible(eventRegistrationNav, isDonor || isBeneficiary);

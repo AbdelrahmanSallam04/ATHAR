@@ -63,5 +63,7 @@
         <mapping class="com.nonprofit.model.Certificate"/>
         <mapping class="com.nonprofit.model.BeneficiaryManager"/>
         <mapping class="com.nonprofit.model.Message"/>
+        <mapping class="com.nonprofit.model.Skill"/>
+        <mapping class="com.nonprofit.model.FoodType"/>
     </session-factory>
 </hibernate-configuration>

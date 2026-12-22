@@ -3,13 +3,16 @@ package com.nonprofit.pattern.decorator;
 import com.nonprofit.model.Beneficiary;
 import com.nonprofit.model.FoodItem;
 import com.nonprofit.model.FoodNeed;
+import com.nonprofit.model.FoodType;
 import com.nonprofit.model.Need;
-import com.nonprofit.model.enums.FoodType;
 import com.nonprofit.model.enums.NeedStatus;
 
-import java.util.EnumMap;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 
 /**
  * ConcreteDecorator that appends food aid analytics across all beneficiaries:
@@ -35,8 +38,9 @@ public class FoodAidReportDecorator extends AllBeneficiariesReportDecorator {
         long unitsRequested = 0;
         long unitsGiven = 0;
 
-        Map<FoodType, Long> requestedByType = new EnumMap<>(FoodType.class);
-        Map<FoodType, Long> givenByType = new EnumMap<>(FoodType.class);
+        Comparator<FoodType> byName = Comparator.comparing(FoodType::getDisplayName);
+        Map<FoodType, Long> requestedByType = new TreeMap<>(byName);
+        Map<FoodType, Long> givenByType = new TreeMap<>(byName);
 
         for (Beneficiary b : list) {
             if (b.getNeeds() == null) continue;
@@ -82,12 +86,13 @@ public class FoodAidReportDecorator extends AllBeneficiariesReportDecorator {
         sb.append(String.format("  Units Requested / Given : %d requested | %d donated unit(s) distributed\n",
                 unitsRequested, unitsGiven));
         sb.append("  By Food Type:\n");
-        for (FoodType type : FoodType.values()) {
+        Set<FoodType> types = new TreeSet<>(byName);
+        types.addAll(requestedByType.keySet());
+        types.addAll(givenByType.keySet());
+        for (FoodType type : types) {
             long req = requestedByType.getOrDefault(type, 0L);
             long giv = givenByType.getOrDefault(type, 0L);
-            if (req > 0 || giv > 0) {
-                sb.append(String.format("    - %s: %d requested, %d given\n", type.getLabel(), req, giv));
-            }
+            sb.append(String.format("    - %s: %d requested, %d given\n", type.getLabel(), req, giv));
         }
         return sb.toString();
     }

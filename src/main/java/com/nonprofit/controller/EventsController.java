@@ -9,7 +9,6 @@ import com.nonprofit.model.Volunteer;
 import com.nonprofit.model.VolunteerApplication;
 import com.nonprofit.model.VolunteerTicket;
 import com.nonprofit.model.enums.EventStatus;
-import com.nonprofit.model.enums.Skill;
 import com.nonprofit.pattern.factory.event.EventCreator;
 import com.nonprofit.pattern.factory.event.FundraiserCreator;
 import com.nonprofit.pattern.factory.event.OutreachProgramCreator;
@@ -21,6 +20,7 @@ import com.nonprofit.pattern.strategy.matching.PreferenceMatchingStrategy;
 import com.nonprofit.pattern.strategy.matching.SkillMatchingStrategy;
 import com.nonprofit.pattern.strategy.matching.VolunteerMatch;
 import com.nonprofit.service.EventService;
+import com.nonprofit.service.LookupService;
 import com.nonprofit.util.UserSession;
 import com.nonprofit.view.ChipGroup;
 import com.nonprofit.view.DialogSize;
@@ -89,6 +89,8 @@ public class EventsController {
 
     /** Events last loaded from the database; the status filter only re-renders these. */
     private List<Event> loadedEvents = List.of();
+    /** Skills a task can require, loaded with the events. */
+    private volatile List<String> skillNames = List.of();
 
     @FXML
     private void initialize() {
@@ -126,6 +128,9 @@ public class EventsController {
         Task<List<Event>> task = new Task<>() {
             @Override
             protected List<Event> call() {
+                if (skillNames.isEmpty()) {
+                    skillNames = new LookupService().getSkillNames();
+                }
                 return eventService.getEvents();
             }
         };
@@ -532,7 +537,7 @@ public class EventsController {
 
         TextField description = new TextField();
         description.setPromptText("e.g. Welcome guests at the entrance");
-        ChipGroup skills = new ChipGroup(Skill.labels());
+        ChipGroup skills = new ChipGroup(skillNames);
         Label skillsLabel = new Label("Required skills (optional)");
         skillsLabel.getStyleClass().add("field-label");
         Label error = new Label();

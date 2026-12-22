@@ -14,6 +14,13 @@ import java.util.Optional;
  */
 public class DonorRepository {
 
+    /** Every donor account, by name. */
+    public List<Donor> findAll() {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            return session.createQuery("from Donor d order by d.name, d.id", Donor.class).getResultList();
+        }
+    }
+
     /**
      * Finds the most recent donor with eagerly loaded addresses.
      */

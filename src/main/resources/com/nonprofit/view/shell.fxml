@@ -59,6 +59,12 @@
             <ToggleButton fx:id="volunteerDirectoryNav" text="Volunteers" userData="volunteer-directory" toggleGroup="$navGroup" styleClass="sidebar-item">
                 <graphic><FontIcon iconLiteral="mdi2a-account-group-outline" iconSize="20"/></graphic>
             </ToggleButton>
+            <ToggleButton fx:id="donorsNav" text="Donors" userData="donors" toggleGroup="$navGroup" styleClass="sidebar-item">
+                <graphic><FontIcon iconLiteral="mdi2h-hand-heart-outline" iconSize="20"/></graphic>
+            </ToggleButton>
+            <ToggleButton fx:id="lookupListNav" text="Skills list" userData="lookup-list" toggleGroup="$navGroup" styleClass="sidebar-item">
+                <graphic><FontIcon iconLiteral="mdi2f-format-list-bulleted" iconSize="20"/></graphic>
+            </ToggleButton>
             <ToggleButton fx:id="announcementsNav" text="Announcements" userData="announcements" toggleGroup="$navGroup" styleClass="sidebar-item">
                 <graphic><FontIcon iconLiteral="mdi2b-bullhorn-outline" iconSize="20"/></graphic>
             </ToggleButton>

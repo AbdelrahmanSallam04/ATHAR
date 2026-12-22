@@ -1,6 +1,7 @@
 package com.nonprofit;
 
 import com.nonprofit.controller.ShellController;
+import com.nonprofit.repository.LookupRepository;
 import com.nonprofit.util.HibernateUtil;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
@@ -23,6 +24,7 @@ public class App extends Application {
         Thread connect = new Thread(() -> {
             try {
                 HibernateUtil.getSessionFactory();
+                new LookupRepository().findFoodTypes(); // the first start fills the list that saved food items refer to
             } catch (Throwable t) {
                 System.err.println("Notice: Database SessionFactory init deferred: " + t.getMessage());
             }

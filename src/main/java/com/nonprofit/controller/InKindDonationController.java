@@ -3,6 +3,7 @@ package com.nonprofit.controller;
 import com.nonprofit.model.*;
 import com.nonprofit.model.enums.*;
 import com.nonprofit.service.InKindDonationService;
+import com.nonprofit.service.LookupService;
 import com.nonprofit.util.UserSession;
 import com.nonprofit.view.ReceiptDialog;
 import com.nonprofit.view.Toast;
@@ -262,10 +263,12 @@ public class InKindDonationController {
         clothingQuantitySpinner.setValueFactory(
                 new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 100, 1));
 
-        // Food Combos (Standardized FoodType enum — perishability derived from FoodType)
-        foodTypeCombo.getItems().setAll(FoodType.values());
-        foodTypeCombo.setValue(FoodType.OIL);
-        updateFoodStorageBadge(FoodType.OIL);
+        // Food types come from the lookup list; storage follows the chosen type
+        foodTypeCombo.setPromptText("Loading food types…");
+        Background.run(new LookupService()::getFoodTypes, types -> {
+            foodTypeCombo.getItems().setAll(types);
+            foodTypeCombo.setValue(types.get(0));
+        }, "Food types could not be loaded. Check your connection and open this page again.", itemInputError::setText);
         foodTypeCombo.valueProperty().addListener((obs, oldVal, newVal) -> updateFoodStorageBadge(newVal));
 
         foodQuantitySpinner.setValueFactory(
@@ -457,7 +460,7 @@ public class InKindDonationController {
         ItemEntry existingEntry = null;
         for (ItemEntry entry : currentItems) {
             if ("Food".equals(entry.getCategory()) && entry.getRawItem() instanceof FoodItem existingItem) {
-                if (foodType == existingItem.getFoodType()
+                if (foodType.equals(existingItem.getFoodType())
                         && note.equalsIgnoreCase(existingItem.getDescription() != null ? existingItem.getDescription() : "")) {
                     existingEntry = entry;
                     break;

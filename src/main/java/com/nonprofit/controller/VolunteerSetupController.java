@@ -1,9 +1,10 @@
 package com.nonprofit.controller;
 
-import com.nonprofit.model.enums.Skill;
+import com.nonprofit.service.LookupService;
 import com.nonprofit.service.VolunteerService;
 import com.nonprofit.view.AvailabilityGrid;
 import com.nonprofit.view.ChipGroup;
+import com.nonprofit.view.LoadingState;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
@@ -35,11 +36,13 @@ public class VolunteerSetupController {
     @FXML private Button continueButton;
 
     private final VolunteerService volunteerService = new VolunteerService();
-    private final ChipGroup skills = new ChipGroup(Skill.labels());
+    private final ChipGroup skills = new ChipGroup(List.of());
+    private final LoadingState skillsLoading = new LoadingState("Loading skills…");
+    private final StackPane skillsStep = new StackPane(skillsLoading);
     private final ChipGroup preferences = new ChipGroup(VolunteerService.EVENT_TYPES);
     private final AvailabilityGrid availability = new AvailabilityGrid();
     private final List<Step> steps = List.of(
-            new Step("What can you help with?", "Choose your skills. We use them to suggest tasks that suit you.", skills,
+            new Step("What can you help with?", "Choose your skills. We use them to suggest tasks that suit you.", skillsStep,
                     skills::getSelected),
             new Step("Which events do you enjoy?", "You can still apply to any event you like.", preferences,
                     preferences::getSelected),
@@ -53,6 +56,10 @@ public class VolunteerSetupController {
         preferences.onChange(this::updateContinue);
         availability.onChange(this::updateContinue);
         showStep();
+        Background.run(new LookupService()::getSkillNames, names -> {
+            skills.setOptions(names);
+            skillsStep.getChildren().setAll(skills);
+        }, "Skills could not be loaded. You can set them up later on your profile page.", skillsLoading::fail);
     }
 
     private void showStep() {

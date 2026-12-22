@@ -1,6 +1,5 @@
 package com.nonprofit.model;
 
-import com.nonprofit.model.enums.FoodType;
 import com.nonprofit.model.enums.NeedCategory;
 import com.nonprofit.model.enums.NeedStatus;
 import jakarta.persistence.*;
@@ -18,8 +17,8 @@ import java.util.stream.Collectors;
 @Table(name = "food_needs")
 public class FoodNeed extends Need {
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "food_type", nullable = false)
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "food_type", nullable = false, foreignKey = @ForeignKey(ConstraintMode.NO_CONSTRAINT))
     private FoodType foodType;
 
     @Column(name = "requested_units", nullable = false)

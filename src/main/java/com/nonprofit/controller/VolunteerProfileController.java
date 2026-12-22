@@ -2,7 +2,7 @@ package com.nonprofit.controller;
 
 import com.nonprofit.model.Volunteer;
 import com.nonprofit.model.VolunteerTicket;
-import com.nonprofit.model.enums.Skill;
+import com.nonprofit.service.LookupService;
 import com.nonprofit.service.VolunteerService;
 import com.nonprofit.view.AvailabilityGrid;
 import com.nonprofit.view.ChipGroup;
@@ -39,9 +39,11 @@ public class VolunteerProfileController {
     @FXML private Button saveButton;
 
     private final VolunteerService volunteerService = new VolunteerService();
-    private final ChipGroup skills = new ChipGroup(Skill.labels());
+    private final ChipGroup skills = new ChipGroup(List.of());
     private final ChipGroup preferences = new ChipGroup(VolunteerService.EVENT_TYPES);
     private final AvailabilityGrid availability = new AvailabilityGrid();
+
+    private volatile List<String> skillNames = List.of();
 
     @FXML
     private void initialize() {
@@ -49,7 +51,10 @@ public class VolunteerProfileController {
         preferencesPane.getChildren().setAll(preferences);
         availabilityPane.getChildren().setAll(availability);
         // The form appears once the saved profile is loaded, so it can't be overwritten with blanks
-        Background.run(volunteerService::reloadSessionVolunteer, this::showProfile,
+        Background.run(() -> {
+                    skillNames = new LookupService().getSkillNames();
+                    return volunteerService.reloadSessionVolunteer();
+                }, this::showProfile,
                 "Your profile could not be loaded. Check your connection and try again.", message -> {
                     nameLabel.setText("");
                     profileLoading.fail(message);
@@ -64,6 +69,7 @@ public class VolunteerProfileController {
         nameLabel.setText(volunteer.getName());
         contactLabel.setText(volunteer.getContactInfo());
         hoursLabel.setText(String.valueOf(volunteer.getVolunteerHours()));
+        skills.setOptions(skillNames);
         skills.setSelected(volunteer.getSkills());
         preferences.setSelected(volunteer.getPreferences());
         availability.setSelected(volunteer.getAvailability());

@@ -3,12 +3,13 @@ package com.nonprofit.controller;
 import com.nonprofit.model.Beneficiary;
 import com.nonprofit.model.enums.ClothingCategory;
 import com.nonprofit.model.enums.ClothingSize;
-import com.nonprofit.model.enums.FoodType;
+import com.nonprofit.model.FoodType;
 import com.nonprofit.model.enums.GenderCategory;
 import com.nonprofit.model.Need;
 import com.nonprofit.model.enums.NeedCategory;
 import com.nonprofit.model.enums.NeedStatus;
 import com.nonprofit.service.BeneficiaryService;
+import com.nonprofit.service.LookupService;
 import com.nonprofit.util.UserSession;
 import com.nonprofit.view.LoadingState;
 import com.nonprofit.view.Toast;
@@ -83,8 +84,8 @@ public class BeneficiaryPortalController {
         needCategoryCombo.setValue(NeedCategory.FOOD);
         needCategoryCombo.valueProperty().addListener((obs, o, n) -> updateNeedFormMode(n));
 
-        foodTypeCombo.getItems().setAll(FoodType.values());
-        foodTypeCombo.setValue(FoodType.OIL);
+        foodTypeCombo.setPromptText("Loading food types…");
+        loadFoodTypes();
         foodUnitsSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 50, 1));
 
         clothingCatCombo.getItems().setAll(ClothingCategory.values());
@@ -106,6 +107,13 @@ public class BeneficiaryPortalController {
         updateNeedFormMode(NeedCategory.FOOD);
         configureTables();
         loadBeneficiaryData();
+    }
+
+    private void loadFoodTypes() {
+        Background.run(new LookupService()::getFoodTypes, types -> {
+            foodTypeCombo.getItems().setAll(types);
+            foodTypeCombo.setValue(types.get(0));
+        }, "Food types could not be loaded. Check your connection and open this page again.", needFormError::setText);
     }
 
     private void updateNeedFormMode(NeedCategory category) {

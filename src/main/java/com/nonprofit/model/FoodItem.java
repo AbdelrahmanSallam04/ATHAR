@@ -1,6 +1,5 @@
 package com.nonprofit.model;
 
-import com.nonprofit.model.enums.FoodType;
 import com.nonprofit.model.enums.ItemStatus;
 import com.nonprofit.pattern.template.donation.FoodDonation;
 import jakarta.persistence.*;
@@ -23,8 +22,8 @@ public class FoodItem {
     @JoinColumn(name = "donation_id", nullable = false)
     private FoodDonation donation;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "food_type", nullable = false)
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "food_type", nullable = false, foreignKey = @ForeignKey(ConstraintMode.NO_CONSTRAINT))
     private FoodType foodType;
 
     @Column(name = "description")
