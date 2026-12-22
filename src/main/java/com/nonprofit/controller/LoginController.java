@@ -62,7 +62,7 @@ public class LoginController {
     @FXML
     private void initialize() {
         loadLogo();
-        signupRoleCombo.getItems().setAll("Donor", "Volunteer", "Beneficiary", "Beneficiary Manager", "Event Manager");
+        signupRoleCombo.getItems().setAll("Donor", "Volunteer", "Beneficiary"); // managers are created by an admin
         signupRoleCombo.setValue("Donor");
 
         // Bind error label visibility to non-empty text
@@ -168,8 +168,6 @@ public class LoginController {
         String selectedRole = signupRoleCombo.getValue();
         String roleCode = switch (selectedRole != null ? selectedRole : "Donor") {
             case "Beneficiary" -> "BENEFICIARY";
-            case "Beneficiary Manager" -> "BENEFICIARY_MANAGER";
-            case "Event Manager" -> "EVENT_MANAGER";
             case "Volunteer" -> "VOLUNTEER";
             default -> "DONOR";
         };

@@ -7,6 +7,7 @@ import com.nonprofit.pattern.strategy.ICommunication;
 import com.nonprofit.pattern.strategy.SMSCommunication;
 import com.nonprofit.pattern.strategy.SocialMediaCommunication;
 import jakarta.persistence.*;
+import org.hibernate.annotations.ColumnDefault;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -35,6 +36,11 @@ public abstract class User implements IEventObserver {
 
     @Column(name = "role")
     private String role = "DONOR";
+
+    /** False once an admin deactivates the account: the user can no longer sign in, nothing is deleted. */
+    @Column(name = "active")
+    @ColumnDefault("true")
+    private Boolean active = true;
 
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     protected List<Address> savedAddresses = new ArrayList<>();
@@ -110,6 +116,15 @@ public abstract class User implements IEventObserver {
 
     public void setRole(String role) {
         this.role = role;
+    }
+
+    /** Accounts created before this column existed count as active. */
+    public boolean isActive() {
+        return active == null || active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
     }
 
     public void addAddress(Address address) {
