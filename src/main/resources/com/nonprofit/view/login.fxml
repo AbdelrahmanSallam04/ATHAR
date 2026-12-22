@@ -12,8 +12,10 @@
     <!-- Background watermark -->
     <VBox alignment="CENTER" spacing="0" styleClass="login-bg"/>
 
-    <!-- Center card -->
-    <VBox alignment="CENTER" spacing="32" maxWidth="440" styleClass="login-wrapper">
+    <!-- Center card; scrolls when the window is lower than the form -->
+    <ScrollPane fitToWidth="true" fitToHeight="true" hbarPolicy="NEVER" styleClass="content-scroll">
+    <StackPane>
+    <VBox alignment="CENTER" spacing="32" maxWidth="440" minHeight="-Infinity" styleClass="login-wrapper">
 
         <!-- Logo / Brand -->
         <VBox alignment="CENTER" spacing="8">
@@ -104,5 +106,7 @@
         </VBox>
 
     </VBox>
+    </StackPane>
+    </ScrollPane>
 </StackPane>
 

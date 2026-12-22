@@ -4,9 +4,11 @@ import com.nonprofit.controller.ShellController;
 import com.nonprofit.util.HibernateUtil;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.image.Image;
+import javafx.stage.Screen;
 import javafx.stage.Stage;
 
 import java.net.URL;
@@ -36,7 +38,7 @@ public class App extends Application {
         // of this scene to shell.fxml without creating a new window.
         Parent root = FXMLLoader.load(getClass().getResource("/com/nonprofit/view/login.fxml"));
 
-        Scene scene = new Scene(root, 520, 780);
+        Scene scene = new Scene(root);
         scene.getStylesheets().add(getClass().getResource(STYLESHEET).toExternalForm());
 
         URL logo = getClass().getResource(ShellController.LOGO_PATH);
@@ -48,8 +50,12 @@ public class App extends Application {
         }
 
         stage.setTitle("ATHAR – Sign In");
-        stage.setMinWidth(440);
-        stage.setMinHeight(600);
+        // Set once here: no screen resizes the window, so it stays as the user leaves it
+        stage.setMinWidth(1100);
+        stage.setMinHeight(700);
+        Rectangle2D screen = Screen.getPrimary().getVisualBounds();
+        stage.setWidth(Math.min(1366, screen.getWidth()));
+        stage.setHeight(Math.min(840, screen.getHeight())); // the sign-up form fits without scrolling
         stage.setScene(scene);
         stage.show();
     }

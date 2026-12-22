@@ -115,11 +115,6 @@ public class ShellController {
                 scene.setRoot(loginRoot);
                 if (scene.getWindow() instanceof Stage stage) {
                     stage.setTitle("ATHAR – Sign In");
-                    stage.setMinWidth(440);
-                    stage.setMinHeight(600);
-                    stage.setWidth(520);
-                    stage.setHeight(780);
-                    stage.centerOnScreen();
                 }
             }
         } catch (IOException e) {

@@ -225,10 +225,6 @@ public class LoginController {
             // Reuse the existing scene (keeps stylesheets) and swap the root
             scene.setRoot(root);
             stage.setTitle("ATHAR – Non-Profit Management & Impact Platform");
-            stage.setMinWidth(1100);
-            stage.setMinHeight(700);
-            stage.setWidth(1366);
-            stage.setHeight(768);
         } catch (Exception ex) {
             ex.printStackTrace();
             String msg = "Could not open the dashboard: " + ex.getMessage();
