@@ -120,15 +120,13 @@ classDiagram
         }
 
         class FoodType {
-            <<enumeration>>
-            OIL
-            MILK
-            EGGS
-            BUTTER
-            PASTA
-            RICE
-            CHICKEN
-            MEAT
+            <<entity>>
+            -String code
+            -String displayName
+            -String standardUnit
+            -boolean perishable
+            +setDetails(displayName: String, standardUnit: String, perishable: boolean)
+            +getLabel() String
         }
 
         class ClothingCategory {
@@ -295,6 +293,7 @@ classDiagram
             -AnnouncementPostObserver announcer
             -IDatabase database
             +createEvent(creator: EventCreator, name: String, date: Date, location: String, capacity: int) Event
+            +editEvent(event: Event, creator: EventCreator, name: String, date: Date, location: String, capacity: int)
             +publishEvent(event: Event)
             +registerForEvent(user: User, event: Event, paymentCreator: PaymentCreator) Ticket
             +startEvent(event: Event)
@@ -305,6 +304,7 @@ classDiagram
         class EventScheduler {
             -List~Event~ scheduledEvents
             +isAvailable(date: Date, location: String) boolean
+            +isAvailable(date: Date, location: String, moving: Event) boolean
             +book(event: Event)
             +release(event: Event)
         }
@@ -340,6 +340,7 @@ classDiagram
             #Date date
             #String location
             #int capacity
+            -Boolean reminderSent
             -IEventState draftState
             -IEventState openState
             -IEventState fullState
@@ -356,6 +357,8 @@ classDiagram
             -List~Ticket~ tickets
             #Event()
             +setDetails(name: String, date: Date, location: String, capacity: int)
+            +copyDetails(changes: Event)
+            +edit(changes: Event)
             +addAttendee(observer: IEventObserver)
             +addAcceptedVolunteer(observer: IEventObserver)
             +addPostObserver(observer: IEventObserver)
@@ -472,6 +475,7 @@ classDiagram
     namespace EventStates {
         class IEventState {
             <<interface>>
+            +edit(changes: Event)
             +publish()
             +registerUser(user: User, paymentCreator: PaymentCreator) Ticket
             +cancelRegistration(ticket: Ticket)
@@ -484,6 +488,7 @@ classDiagram
         class DraftState {
             -Event event
             +DraftState(event: Event)
+            +edit(changes: Event)
             +publish()
             +registerUser(user: User, paymentCreator: PaymentCreator) Ticket
             +cancelRegistration(ticket: Ticket)
@@ -496,6 +501,7 @@ classDiagram
         class OpenState {
             -Event event
             +OpenState(event: Event)
+            +edit(changes: Event)
             +publish()
             +registerUser(user: User, paymentCreator: PaymentCreator) Ticket
             +cancelRegistration(ticket: Ticket)
@@ -508,6 +514,7 @@ classDiagram
         class FullState {
             -Event event
             +FullState(event: Event)
+            +edit(changes: Event)
             +publish()
             +registerUser(user: User, paymentCreator: PaymentCreator) Ticket
             +cancelRegistration(ticket: Ticket)
@@ -520,6 +527,7 @@ classDiagram
         class OngoingState {
             -Event event
             +OngoingState(event: Event)
+            +edit(changes: Event)
             +publish()
             +registerUser(user: User, paymentCreator: PaymentCreator) Ticket
             +cancelRegistration(ticket: Ticket)
@@ -532,6 +540,7 @@ classDiagram
         class CompletedState {
             -Event event
             +CompletedState(event: Event)
+            +edit(changes: Event)
             +publish()
             +registerUser(user: User, paymentCreator: PaymentCreator) Ticket
             +cancelRegistration(ticket: Ticket)
@@ -544,6 +553,7 @@ classDiagram
         class CancelledState {
             -Event event
             +CancelledState(event: Event)
+            +edit(changes: Event)
             +publish()
             +registerUser(user: User, paymentCreator: PaymentCreator) Ticket
             +cancelRegistration(ticket: Ticket)
@@ -603,6 +613,7 @@ classDiagram
             -List~Event~ managedEvents
             -CommandInvoker invoker
             +createEvent(creator: EventCreator, name: String, date: Date, location: String, capacity: int) Event
+            +editEvent(event: Event, creator: EventCreator, name: String, date: Date, location: String, capacity: int)
             +publishEvent(event: Event)
             +startEvent(event: Event)
             +completeEvent(event: Event)
@@ -705,17 +716,9 @@ classDiagram
         }
 
         class Skill {
-            <<enumeration>>
-            FIRST_AID
-            TEACHING
-            DRIVING
-            COOKING
-            PHOTOGRAPHY
-            TRANSLATION
-            EVENT_SETUP
-            FUNDRAISING
-            CHILDCARE
-            COMPUTER_SKILLS
+            <<entity>>
+            -Long id
+            -String name
         }
 
         class Certificate {
@@ -1185,6 +1188,8 @@ classDiagram
     Availability --> PartOfDay
     Volunteer ..> Skill : has
     Task ..> Skill : requires
+    EventManager ..> Skill : manages list
+    BeneficiaryManager ..> FoodType : manages list
 
     %% =====================================================================
     %%  Relationships — Volunteer matching (Strategy)
