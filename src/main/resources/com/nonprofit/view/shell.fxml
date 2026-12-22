@@ -62,6 +62,9 @@
             <ToggleButton fx:id="profileNav" text="My Profile" userData="profile" toggleGroup="$navGroup" styleClass="sidebar-item">
                 <graphic><FontIcon iconLiteral="mdi2a-account-circle-outline" iconSize="20"/></graphic>
             </ToggleButton>
+            <ToggleButton fx:id="volunteerProfileNav" text="My Profile" userData="volunteer-profile" toggleGroup="$navGroup" styleClass="sidebar-item">
+                <graphic><FontIcon iconLiteral="mdi2a-account-circle-outline" iconSize="20"/></graphic>
+            </ToggleButton>
 
             <Region VBox.vgrow="ALWAYS"/>
             <Region styleClass="sidebar-separator"/>

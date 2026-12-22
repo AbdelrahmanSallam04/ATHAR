@@ -490,6 +490,24 @@
     -fx-border-color: -athar-gold;
 }
 
+/* Chips that switch on and off, e.g. skills */
+.chip-toggle {
+    -fx-background-color: -athar-surface;
+    -fx-border-color: -athar-border;
+    -fx-background-radius: 16px;
+    -fx-border-radius: 16px;
+    -fx-text-fill: -athar-text;
+    -fx-padding: 6px 14px;
+    -fx-font-size: 13px;
+    -fx-min-height: 32px;
+}
+.chip-toggle:hover,
+.chip-toggle:focused { -fx-border-color: -athar-gold; }
+.chip-toggle:selected {
+    -fx-background-color: -athar-navy;
+    -fx-text-fill: white;
+}
+
 /* Selectable option cards (payment methods) */
 .method-card {
     -fx-background-color: -athar-surface;

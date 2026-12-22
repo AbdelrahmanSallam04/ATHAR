@@ -32,17 +32,18 @@ public class ShellController {
     public static final String LOGO_PATH = "/com/nonprofit/images/athar-mark.png";
 
     // Navigation key -> FXML file
-    private static final Map<String, String> SCREENS = Map.of(
-            "dashboard", "/com/nonprofit/view/dashboard.fxml",
-            "donations", "/com/nonprofit/view/donation-types.fxml",
-            "beneficiary-portal", "/com/nonprofit/view/beneficiary-portal.fxml",
-            "beneficiary-management", "/com/nonprofit/view/beneficiary-management.fxml",
-            "communications", "/com/nonprofit/view/communications.fxml",
-            "events", "/com/nonprofit/view/events.fxml",
-            "volunteer-events", "/com/nonprofit/view/volunteer-events.fxml",
-            "event-registration", "/com/nonprofit/view/event-registration.fxml",
-            "announcements", "/com/nonprofit/view/announcements.fxml",
-            "profile", "/com/nonprofit/view/profile.fxml");
+    private static final Map<String, String> SCREENS = Map.ofEntries(
+            Map.entry("dashboard", "/com/nonprofit/view/dashboard.fxml"),
+            Map.entry("donations", "/com/nonprofit/view/donation-types.fxml"),
+            Map.entry("beneficiary-portal", "/com/nonprofit/view/beneficiary-portal.fxml"),
+            Map.entry("beneficiary-management", "/com/nonprofit/view/beneficiary-management.fxml"),
+            Map.entry("communications", "/com/nonprofit/view/communications.fxml"),
+            Map.entry("events", "/com/nonprofit/view/events.fxml"),
+            Map.entry("volunteer-events", "/com/nonprofit/view/volunteer-events.fxml"),
+            Map.entry("event-registration", "/com/nonprofit/view/event-registration.fxml"),
+            Map.entry("announcements", "/com/nonprofit/view/announcements.fxml"),
+            Map.entry("profile", "/com/nonprofit/view/profile.fxml"),
+            Map.entry("volunteer-profile", "/com/nonprofit/view/volunteer-profile.fxml"));
 
     @FXML private ToggleGroup navGroup;
     @FXML private ToggleButton dashboardNav;
@@ -55,6 +56,7 @@ public class ShellController {
     @FXML private ToggleButton eventRegistrationNav;
     @FXML private ToggleButton announcementsNav;
     @FXML private ToggleButton profileNav;
+    @FXML private ToggleButton volunteerProfileNav;
     @FXML private Label pageTitle;
     @FXML private VBox contentArea;
     @FXML private ImageView logoImage;
@@ -146,6 +148,7 @@ public class ShellController {
         // Managers post announcements to their audience: volunteers/donors or beneficiaries
         setNavVisible(announcementsNav, isEventManager || isBeneficiaryManager);
         setNavVisible(profileNav, isDonor);
+        setNavVisible(volunteerProfileNav, "VOLUNTEER".equals(role));
     }
 
     private static void setNavVisible(ToggleButton button, boolean visible) {

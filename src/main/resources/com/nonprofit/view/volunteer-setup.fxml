@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<!-- Shown once after a volunteer signs up -->
+<StackPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="com.nonprofit.controller.VolunteerSetupController">
+    <VBox styleClass="card" spacing="18" maxWidth="640" maxHeight="-Infinity">
+        <VBox spacing="6">
+            <Label fx:id="stepLabel" styleClass="stat-label"/>
+            <Label fx:id="titleLabel" styleClass="h2"/>
+            <Label fx:id="hintLabel" styleClass="caption" wrapText="true"/>
+        </VBox>
+        <StackPane fx:id="editorPane" minHeight="280" alignment="TOP_LEFT"/>
+        <Label fx:id="errorLabel" styleClass="error-text" wrapText="true"/>
+        <HBox spacing="12" alignment="CENTER_RIGHT">
+            <Button fx:id="laterButton" text="Set up later" styleClass="btn-ghost" onAction="#onLater"/>
+            <Button fx:id="continueButton" styleClass="btn-primary" onAction="#onContinue" defaultButton="true"/>
+        </HBox>
+    </VBox>
+</StackPane>

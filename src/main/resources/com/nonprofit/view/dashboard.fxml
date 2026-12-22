@@ -15,6 +15,18 @@
         <Label text="What would you like to do today? — كل خير .. أثر" styleClass="caption"/>
     </VBox>
 
+    <!-- Volunteers who skipped a setup step -->
+    <HBox fx:id="profileReminder" styleClass="card, card-cream" spacing="16" alignment="CENTER_LEFT"
+          visible="false" managed="false">
+        <FontIcon iconLiteral="mdi2a-account-edit-outline" iconSize="28"/>
+        <VBox spacing="2" HBox.hgrow="ALWAYS">
+            <Label text="Finish your profile" styleClass="h3"/>
+            <Label text="Add your skills, favourite events and free times so we can suggest tasks that suit you."
+                   styleClass="caption" wrapText="true"/>
+        </VBox>
+        <Button text="Finish profile" styleClass="btn-primary" onAction="#onFinishProfile"/>
+    </HBox>
+
     <!-- ===== Shortcut cards ===== -->
     <HBox spacing="24" alignment="TOP_LEFT">
 

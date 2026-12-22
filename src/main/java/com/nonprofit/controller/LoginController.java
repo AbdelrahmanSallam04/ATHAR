@@ -1,6 +1,7 @@
 package com.nonprofit.controller;
 
 import com.nonprofit.model.User;
+import com.nonprofit.model.Volunteer;
 import com.nonprofit.service.AuthService;
 import com.nonprofit.util.UserSession;
 import javafx.application.Platform;
@@ -181,7 +182,15 @@ public class LoginController {
             }
         };
 
-        task.setOnSucceeded(e -> storeSessionAndProceed(task.getValue()));
+        task.setOnSucceeded(e -> {
+            if (task.getValue() instanceof Volunteer volunteer) {
+                // New volunteers set up their profile first
+                UserSession.setCurrentUser(volunteer);
+                openScreen("/com/nonprofit/view/volunteer-setup.fxml");
+            } else {
+                storeSessionAndProceed(task.getValue());
+            }
+        });
 
         task.setOnFailed(e -> {
             signupButton.setDisable(false);
@@ -202,13 +211,13 @@ public class LoginController {
      */
     private void storeSessionAndProceed(User user) {
         UserSession.setCurrentUser(user);
-        Platform.runLater(this::openShell);
+        Platform.runLater(() -> openScreen("/com/nonprofit/view/shell.fxml"));
     }
 
-    private void openShell() {
+    private void openScreen(String fxml) {
         try {
             Parent root = FXMLLoader.load(
-                    getClass().getResource("/com/nonprofit/view/shell.fxml"));
+                    getClass().getResource(fxml));
 
             Stage stage = (Stage) loginButton.getScene().getWindow();
             Scene scene = loginButton.getScene();

@@ -1,10 +1,12 @@
 package com.nonprofit.controller;
 
 import com.nonprofit.model.User;
+import com.nonprofit.model.Volunteer;
 import com.nonprofit.util.UserSession;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import org.kordamp.ikonli.javafx.FontIcon;
 
@@ -20,6 +22,7 @@ public class DashboardController implements ShellAware {
     @FXML private Label primaryCardDesc;
     @FXML private Button primaryCardBtn;
     @FXML private VBox profileCard;
+    @FXML private HBox profileReminder;
     @FXML private VBox communicationsCard;
     @FXML private VBox eventsCard;
     @FXML private Label eventsCardTitle;
@@ -84,6 +87,9 @@ public class DashboardController implements ShellAware {
                 primaryCardDesc.setText("Apply to help at upcoming events and follow the status of your applications.");
                 primaryCardBtn.setText("See events");
                 setCardVisible(profileCard, false);
+                boolean incomplete = user instanceof Volunteer volunteer && !volunteer.isProfileComplete();
+                profileReminder.setVisible(incomplete);
+                profileReminder.setManaged(incomplete);
             }
             default -> {
                 primaryTarget = "donations";
@@ -118,6 +124,11 @@ public class DashboardController implements ShellAware {
     @FXML
     private void onOpenProfile() {
         shell.navigateTo("profile");
+    }
+
+    @FXML
+    private void onFinishProfile() {
+        shell.navigateTo("volunteer-profile");
     }
 
     @FXML

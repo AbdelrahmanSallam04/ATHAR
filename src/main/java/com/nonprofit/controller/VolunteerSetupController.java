@@ -1,0 +1,107 @@
+package com.nonprofit.controller;
+
+import com.nonprofit.model.enums.Skill;
+import com.nonprofit.service.VolunteerService;
+import com.nonprofit.view.AvailabilityGrid;
+import com.nonprofit.view.ChipGroup;
+import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.layout.StackPane;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Controller for volunteer-setup.fxml: three short steps shown once, right after a volunteer
+ * signs up. Each step can be left for later; the profile page has the same fields.
+ */
+public class VolunteerSetupController {
+
+    private record Step(String title, String hint, Node editor) {
+    }
+
+    @FXML private Label stepLabel;
+    @FXML private Label titleLabel;
+    @FXML private Label hintLabel;
+    @FXML private Label errorLabel;
+    @FXML private StackPane editorPane;
+    @FXML private Button laterButton;
+    @FXML private Button continueButton;
+
+    private final VolunteerService volunteerService = new VolunteerService();
+    private final ChipGroup skills = new ChipGroup(Skill.labels());
+    private final ChipGroup preferences = new ChipGroup(VolunteerService.EVENT_TYPES);
+    private final AvailabilityGrid availability = new AvailabilityGrid();
+    private final List<Step> steps = List.of(
+            new Step("What can you help with?", "Choose your skills. We use them to suggest tasks that suit you.", skills),
+            new Step("Which events do you enjoy?", "You can still apply to any event you like.", preferences),
+            new Step("When are you usually free?", "Tick the times that suit you in a normal week.", availability));
+    private int current;
+
+    @FXML
+    private void initialize() {
+        showStep();
+    }
+
+    private void showStep() {
+        Step step = steps.get(current);
+        stepLabel.setText("STEP " + (current + 1) + " OF " + steps.size());
+        titleLabel.setText(step.title());
+        hintLabel.setText(step.hint());
+        editorPane.getChildren().setAll(step.editor());
+        continueButton.setText(current == steps.size() - 1 ? "Finish" : "Continue");
+        errorLabel.setText("");
+    }
+
+    /** Leaves this step empty and moves on. */
+    @FXML
+    private void onLater() {
+        switch (current) {
+            case 0 -> skills.setSelected(List.of());
+            case 1 -> preferences.setSelected(List.of());
+            default -> availability.setSelected(Set.of());
+        }
+        next();
+    }
+
+    /** Saves what was chosen so far, so closing the app half way loses nothing. */
+    @FXML
+    private void onContinue() {
+        setBusy(true);
+        List<String> chosenSkills = skills.getSelected();
+        List<String> chosenPreferences = preferences.getSelected();
+        var chosenAvailability = availability.getSelected();
+        Background.run(() -> volunteerService.updateProfile(chosenSkills, chosenPreferences, chosenAvailability),
+                saved -> {
+                    setBusy(false);
+                    next();
+                }, "Your answers could not be saved. Check your connection and try again.",
+                message -> {
+                    setBusy(false);
+                    errorLabel.setText(message);
+                });
+    }
+
+    private void next() {
+        if (current < steps.size() - 1) {
+            current++;
+            showStep();
+            return;
+        }
+        try {
+            editorPane.getScene().setRoot(FXMLLoader.load(getClass().getResource("/com/nonprofit/view/shell.fxml")));
+        } catch (IOException e) {
+            e.printStackTrace();
+            errorLabel.setText("Could not open the dashboard: " + e.getMessage());
+        }
+    }
+
+    private void setBusy(boolean busy) {
+        laterButton.setDisable(busy);
+        continueButton.setDisable(busy);
+    }
+}
