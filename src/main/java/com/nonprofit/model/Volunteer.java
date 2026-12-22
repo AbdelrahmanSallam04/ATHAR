@@ -1,29 +1,42 @@
 package com.nonprofit.model;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.BatchSize;
+
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Volunteer entity extending User.
- * Represents volunteers with associated skills, preferences, and logged hours.
+ * Represents volunteers with their skills (what they can do), preferences (the event types they
+ * like), weekly availability and logged hours.
  */
 @Entity
 @Table(name = "volunteers")
 public class Volunteer extends User {
 
+    /** Total of the hours logged on this volunteer's tickets (kept up to date when hours are logged). */
     @Column(name = "volunteer_hours", nullable = false)
     private int volunteerHours = 0;
 
     @ElementCollection(fetch = FetchType.EAGER)
+    @BatchSize(size = 50)
     @CollectionTable(name = "volunteer_skills", joinColumns = @JoinColumn(name = "volunteer_id"))
     @Column(name = "skill")
     private List<String> skills = new ArrayList<>();
 
     @ElementCollection(fetch = FetchType.EAGER)
+    @BatchSize(size = 50)
     @CollectionTable(name = "volunteer_preferences", joinColumns = @JoinColumn(name = "volunteer_id"))
     @Column(name = "preference")
     private List<String> preferences = new ArrayList<>();
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @BatchSize(size = 50)
+    @CollectionTable(name = "volunteer_availability", joinColumns = @JoinColumn(name = "volunteer_id"))
+    private Set<Availability> availability = new HashSet<>();
 
     /** Staff tickets for the events this volunteer works at (read-only side; tickets are saved one by one). */
     @OneToMany(mappedBy = "volunteer")
@@ -54,6 +67,20 @@ public class Volunteer extends User {
         event.addApplication(application);
         getApplications().add(application);
         return application;
+    }
+
+    /**
+     * Leaves an event before it starts (UML: withdrawFrom): the application becomes WITHDRAWN,
+     * and this volunteer's tasks, ticket and event updates for it are removed.
+     */
+    public void withdrawFrom(VolunteerApplication application) {
+        Event event = application.getEvent();
+        application.updateStatus(VolunteerApplication.WITHDRAWN);
+        for (Task task : List.copyOf(event.getTasks())) {
+            unassignTask(task);
+        }
+        event.removeTicket(event.findTicketOf(this));
+        event.removeObserver(this);
     }
 
     public List<VolunteerApplication> getApplications() {
@@ -157,6 +184,19 @@ public class Volunteer extends User {
 
     public void setPreferences(List<String> preferences) {
         this.preferences = preferences != null ? preferences : new ArrayList<>();
+    }
+
+    public Set<Availability> getAvailability() {
+        return availability;
+    }
+
+    public void setAvailability(Set<Availability> availability) {
+        this.availability = availability != null ? availability : new HashSet<>();
+    }
+
+    /** False while a setup step was skipped (the dashboard then shows a reminder). */
+    public boolean isProfileComplete() {
+        return !skills.isEmpty() && !preferences.isEmpty() && !availability.isEmpty();
     }
 
     public void addSkill(String skill) {

@@ -433,6 +433,8 @@ classDiagram
         class VolunteerTicket {
             -Volunteer volunteer
             -VolunteerApplication application
+            -Integer hoursLogged
+            +logHours(hours: int)
             +countsTowardCapacity() boolean
         }
 
@@ -575,12 +577,15 @@ classDiagram
         class Volunteer {
             -List~String~ skills
             -List~String~ preferences
+            -Set~Availability~ availability
             -int volunteerHours
             -List~Task~ assignedTasks
             -List~VolunteerApplication~ applications
             -List~Certificate~ certificates
             -List~VolunteerTicket~ tickets
             +applyForEvent(event: Event) VolunteerApplication
+            +withdrawFrom(application: VolunteerApplication)
+            +isProfileComplete() boolean
             +assignTask(task: Task)
             +unassignTask(task: Task)
             +removeCertificate(certificate: Certificate)
@@ -674,19 +679,98 @@ classDiagram
             -String status
             -Volunteer volunteer
             -Event event
+            -Date appliedAt
             +updateStatus(status: String)
+            +reapply()
         }
 
         class Task {
             -String description
             -List~String~ requiredSkills
+            -Event event
+            -List~Volunteer~ assignedVolunteers
+        }
+
+        class Availability {
+            -DayOfWeek day
+            -PartOfDay part
+            +of(date: Date) Availability$
+        }
+
+        class PartOfDay {
+            <<enumeration>>
+            MORNING
+            AFTERNOON
+            EVENING
+        }
+
+        class Skill {
+            <<enumeration>>
+            FIRST_AID
+            TEACHING
+            DRIVING
+            COOKING
+            PHOTOGRAPHY
+            TRANSLATION
+            EVENT_SETUP
+            FUNDRAISING
+            CHILDCARE
+            COMPUTER_SKILLS
         }
 
         class Certificate {
             -String certificateId
             -Date issueDate
             -Event event
+            -Volunteer volunteer
+            -Integer hours
             +generateCertificate()
+        }
+    }
+
+    %% =====================================================================
+    %%  Volunteer matching — Strategy
+    %% =====================================================================
+    namespace VolunteerMatching {
+        class IMatchingStrategy {
+            <<interface>>
+            +score(volunteer: Volunteer, task: Task) double
+            +getName() String
+        }
+
+        class SkillMatchingStrategy {
+            +score(volunteer: Volunteer, task: Task) double
+            +getName() String
+        }
+
+        class AvailabilityMatchingStrategy {
+            +score(volunteer: Volunteer, task: Task) double
+            +getName() String
+        }
+
+        class PreferenceMatchingStrategy {
+            +score(volunteer: Volunteer, task: Task) double
+            +getName() String
+        }
+
+        class BestOverallStrategy {
+            -IMatchingStrategy skills
+            -IMatchingStrategy availability
+            -IMatchingStrategy preference
+            +score(volunteer: Volunteer, task: Task) double
+            +getName() String
+        }
+
+        class VolunteerMatcher {
+            -IMatchingStrategy strategy
+            +setStrategy(strategy: IMatchingStrategy)
+            +rank(volunteers: List~Volunteer~, task: Task) List~VolunteerMatch~
+        }
+
+        class VolunteerMatch {
+            -Volunteer volunteer
+            -double score
+            -List~String~ warnings
         }
     }
 
@@ -947,6 +1031,8 @@ classDiagram
     note for IEventState "State: Event (Context) delegates every request to currentState<br>e.g. publish() { currentState.publish(); }<br>Each concrete state implements all methods: allowed ones do the work, others print 'not allowed in this state'<br>States manage the next transition: event.setState(event.getOpenState())"
     note for Ticket "Split by who holds the ticket<br>DonorTicket: Fundraiser only, paid (basePrice = the fundraiser's ticketPrice, plus tax) through a PaymentCreator<br>BeneficiaryTicket: Workshop only, free (to count attendees)<br>VolunteerTicket: any event, free, issued when the volunteer's application is approved; not counted in capacity<br>Hooks: getPrice() returns 0 and countsTowardCapacity() returns true unless a subclass overrides them"
     note for Event "Context: constructor creates all states once<br>draftState = new DraftState(this) ... cancelledState = new CancelledState(this)<br>currentState = draftState<br>isFull(): counts only tickets whose countsTowardCapacity() is true (volunteer tickets are not counted)"
+    note for IMatchingStrategy "Strategy: the event manager picks how volunteers are ranked for a task<br>Scores go from 0 to 1. Best overall = 50% skills + 30% availability + 20% preference<br>Low scores are warnings only: the manager still decides"
+    note for VolunteerTicket "The volunteer logs their own hours after the event is completed, if they attended<br>Certificate needs: event completed, attended, hours logged. Hours are locked while a certificate exists"
     note for DatabaseProxy "Proxy (replaces Singleton): clients hold IDatabase and never see the real connection<br>Virtual: realConnection stays null until the first query, then is reused; reconnects if it dropped<br>Protection: checkAllowed() blocks DROP / TRUNCATE and DELETE or UPDATE without WHERE<br>Logging: every query is timed and logged<br>One instance: DatabaseConfig creates one DatabaseProxy at startup and passes it to every client"
 
     %% =====================================================================
@@ -1095,6 +1181,23 @@ classDiagram
     Volunteer "1" --> "*" VolunteerApplication : submits
     Certificate "*" --> "1" Volunteer : awarded to
     Certificate "*" --> "1" Event : awarded for
+    Volunteer *-- Availability : free at
+    Availability --> PartOfDay
+    Volunteer ..> Skill : has
+    Task ..> Skill : requires
+
+    %% =====================================================================
+    %%  Relationships — Volunteer matching (Strategy)
+    %% =====================================================================
+    IMatchingStrategy <|.. SkillMatchingStrategy
+    IMatchingStrategy <|.. AvailabilityMatchingStrategy
+    IMatchingStrategy <|.. PreferenceMatchingStrategy
+    IMatchingStrategy <|.. BestOverallStrategy
+    BestOverallStrategy o-- IMatchingStrategy : combines
+    VolunteerMatcher --> IMatchingStrategy : ranks with
+    VolunteerMatcher ..> VolunteerMatch : creates
+    VolunteerMatch --> Volunteer
+    IMatchingStrategy ..> Task : scores against
 
     %% =====================================================================
     %%  Relationships — Beneficiaries and Reports (Decorator)

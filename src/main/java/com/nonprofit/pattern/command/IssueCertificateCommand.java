@@ -3,10 +3,13 @@ package com.nonprofit.pattern.command;
 import com.nonprofit.model.Certificate;
 import com.nonprofit.model.Event;
 import com.nonprofit.model.Volunteer;
+import com.nonprofit.model.VolunteerTicket;
+import com.nonprofit.model.enums.EventStatus;
 
 /**
  * ConcreteCommand that issues a volunteering certificate (receiver: Volunteer).
- * Only volunteers accepted for the event can get one, and only one per event.
+ * Only volunteers accepted for the event can get one, and only one per event: the event must be
+ * completed, and the volunteer must have attended and logged their hours.
  * Remembers the issued certificate so undo() can remove it.
  */
 public class IssueCertificateCommand implements IManagerCommand {
@@ -31,7 +34,16 @@ public class IssueCertificateCommand implements IManagerCommand {
         if (volunteer.getCertificateFor(event) != null) {
             throw new IllegalStateException(volunteer.getName() + " already has a certificate for this event.");
         }
-        Certificate certificate = new Certificate(volunteer, event);
+        if (event.getStatus() != EventStatus.COMPLETED) {
+            throw new IllegalStateException("Certificates can be issued once the event is completed.");
+        }
+        if (!(event.findTicketOf(volunteer) instanceof VolunteerTicket ticket) || !ticket.isAttended()) {
+            throw new IllegalStateException(volunteer.getName() + " was not marked as attended at this event.");
+        }
+        if (ticket.getHoursLogged() == null) {
+            throw new IllegalStateException(volunteer.getName() + " has not logged their hours yet.");
+        }
+        Certificate certificate = new Certificate(volunteer, event, ticket.getHoursLogged());
         certificate.generateCertificate();
         volunteer.addCertificate(certificate);
         issued = certificate;

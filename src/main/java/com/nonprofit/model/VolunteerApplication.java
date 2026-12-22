@@ -8,6 +8,7 @@ import java.util.Date;
  * A volunteer's request to help at an event (UML: VolunteerApplication).
  * Created by Volunteer.applyForEvent(); it is the receiver of ApproveApplicationCommand
  * and RejectApplicationCommand, which change its status through updateStatus().
+ * The volunteer can withdraw it until the event starts, and apply again (back to PENDING).
  *
  * Saved in the volunteer_application table and loaded with its event.
  */
@@ -18,6 +19,7 @@ public class VolunteerApplication {
     public static final String PENDING = "PENDING";
     public static final String APPROVED = "APPROVED";
     public static final String REJECTED = "REJECTED";
+    public static final String WITHDRAWN = "WITHDRAWN";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -52,10 +54,20 @@ public class VolunteerApplication {
     }
 
     public void updateStatus(String status) {
-        if (!PENDING.equals(status) && !APPROVED.equals(status) && !REJECTED.equals(status)) {
+        if (!PENDING.equals(status) && !APPROVED.equals(status)
+                && !REJECTED.equals(status) && !WITHDRAWN.equals(status)) {
             throw new IllegalArgumentException("Unknown application status: " + status);
         }
         this.status = status;
+    }
+
+    /** Applies again after withdrawing: the manager has to review it again. */
+    public void reapply() {
+        if (!WITHDRAWN.equals(status)) {
+            throw new IllegalStateException("You already applied for this event.");
+        }
+        status = PENDING;
+        appliedAt = new Date();
     }
 
     public Long getApplicationId() {

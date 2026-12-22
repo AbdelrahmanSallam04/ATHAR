@@ -37,16 +37,21 @@ public class Certificate {
     @JoinColumn(name = "volunteer_id", nullable = false)
     private Volunteer volunteer;
 
+    /** Hours volunteered at the event; null on certificates issued before hours were tracked. */
+    @Column(name = "hours")
+    private Integer hours;
+
     /** For Hibernate only. */
     protected Certificate() {
     }
 
-    public Certificate(Volunteer volunteer, Event event) {
+    public Certificate(Volunteer volunteer, Event event, int hours) {
         if (volunteer == null || event == null) {
             throw new IllegalArgumentException("A certificate needs a volunteer and an event.");
         }
         this.volunteer = volunteer;
         this.event = event;
+        this.hours = hours;
     }
 
     /** Gives the certificate its unique id and today's issue date. */
@@ -59,12 +64,18 @@ public class Certificate {
         return certificateId != null;
     }
 
-    /** The certificate wording, for display. */
+    /** What the certificate is awarded for, e.g. "volunteered 5 hours at “Winter drive” (Workshop, Cairo)". */
     public String getText() {
-        String day = issueDate == null ? "" : new SimpleDateFormat("MMMM d, yyyy", Locale.ENGLISH).format(issueDate);
-        return "ATHAR certifies that " + volunteer.getName()
-                + " volunteered at \"" + event.getName() + "\" (" + event.getTypeLabel() + ", "
-                + event.getLocation() + ").\n\nIssued " + day + " · Certificate " + certificateId;
+        String given = hours == null ? "volunteered" : "volunteered " + hours + (hours == 1 ? " hour" : " hours");
+        return given + " at “" + event.getName() + "” (" + event.getTypeLabel() + ", " + event.getLocation() + ")";
+    }
+
+    public String getFormattedIssueDate() {
+        return issueDate == null ? "" : new SimpleDateFormat("MMMM d, yyyy", Locale.ENGLISH).format(issueDate);
+    }
+
+    public Integer getHours() {
+        return hours;
     }
 
     public Long getId() {
