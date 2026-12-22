@@ -6,6 +6,7 @@ import com.nonprofit.model.enums.DonationStatus;
 import com.nonprofit.model.Donor;
 import com.nonprofit.model.User;
 import com.nonprofit.service.ProfileService;
+import com.nonprofit.view.LoadingState;
 import com.nonprofit.view.Toast;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -114,14 +115,13 @@ public class ProfileController implements ShellAware {
         donor = sessionDonor;
         showDonor();
 
-        ProgressIndicator spinner = new ProgressIndicator();
-        spinner.setMaxSize(36, 36);
-        historyTable.setPlaceholder(new VBox(10, spinner, new Label("Loading your donations…")) {{
-            setAlignment(javafx.geometry.Pos.CENTER);
-        }});
-
-        runInBackground(() -> profileService.getDonationHistory(sessionDonor),
-                this::showHistory, "Could not load your donation history.");
+        LoadingState loading = new LoadingState("Loading your donations…");
+        historyTable.setPlaceholder(loading);
+        Background.run(() -> profileService.getDonationHistory(sessionDonor), this::showHistory,
+                "Your donations could not be loaded. Check your connection and try again.", message -> {
+                    loading.fail(message);
+                    Toast.error(addressList, message);
+                });
         runInBackground(profileService::getCurrentDonor, fresh -> {
             // Only refresh if the user hasn't started editing
             if (fresh != null && !hasUnsavedChanges()) {

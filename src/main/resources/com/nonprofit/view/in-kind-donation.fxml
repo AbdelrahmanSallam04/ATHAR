@@ -194,6 +194,9 @@
                             <VBox spacing="6">
                                 <Label text="Choose a Saved Address or Add New:" styleClass="caption"/>
                                 <ComboBox fx:id="savedAddressCombo" maxWidth="Infinity" promptText="Select address..."/>
+                                <Label fx:id="addressesLoading" text="Loading your saved addresses…" styleClass="caption">
+                                    <graphic><ProgressIndicator prefWidth="16" prefHeight="16"/></graphic>
+                                </Label>
                             </VBox>
 
                             <!-- New Address Form (shown when adding a new address) -->

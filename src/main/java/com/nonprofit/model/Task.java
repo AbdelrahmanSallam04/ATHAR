@@ -61,7 +61,7 @@ public class Task {
     }
 
     // Package-private: set by Event.addTask
-    void setEvent(Event event) {
+    public void setEvent(Event event) {
         this.event = event;
     }
 

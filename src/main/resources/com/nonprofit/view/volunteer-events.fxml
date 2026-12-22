@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import com.nonprofit.view.LoadingState?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
@@ -20,35 +21,36 @@
     <HBox spacing="24">
         <VBox styleClass="stat-card, gold, event-stat" HBox.hgrow="ALWAYS">
             <Label text="OPEN EVENTS" styleClass="stat-label"/>
-            <Label fx:id="openLabel" text="0" styleClass="stat-value"/>
+            <Label fx:id="openLabel" text="–" styleClass="stat-value"/>
             <Label text="You can apply to these" styleClass="caption"/>
         </VBox>
         <VBox styleClass="stat-card, event-stat" HBox.hgrow="ALWAYS">
             <Label text="MY APPLICATIONS" styleClass="stat-label"/>
-            <Label fx:id="appliedLabel" text="0" styleClass="stat-value"/>
-            <Label text="Waiting for review or decided" styleClass="caption"/>
+            <Label fx:id="appliedLabel" text="–" styleClass="stat-value"/>
+            <Label text="Every event you applied to" styleClass="caption"/>
         </VBox>
         <VBox styleClass="stat-card, event-stat" HBox.hgrow="ALWAYS">
             <Label text="APPROVED" styleClass="stat-label"/>
-            <Label fx:id="approvedLabel" text="0" styleClass="stat-value"/>
+            <Label fx:id="approvedLabel" text="–" styleClass="stat-value"/>
             <Label text="You receive these events' updates" styleClass="caption"/>
         </VBox>
     </HBox>
 
-    <!-- ===== Event list ===== -->
+    <!-- ===== Every event I applied to: waiting, approved, not accepted, withdrawn or over ===== -->
+    <VBox fx:id="applicationsCard" styleClass="card" visible="false" managed="false">
+        <Label text="My applications" styleClass="card-title"/>
+        <VBox fx:id="applicationList" spacing="10"/>
+    </VBox>
+
+    <!-- ===== Events I can apply to ===== -->
     <VBox styleClass="card">
         <Label text="Upcoming events" styleClass="card-title"/>
         <VBox fx:id="eventList" spacing="10"/>
-        <VBox fx:id="emptyState" styleClass="empty-state">
+        <LoadingState fx:id="loadingState" text="Loading events…"/>
+        <VBox fx:id="emptyState" styleClass="empty-state" visible="false" managed="false">
             <FontIcon iconLiteral="mdi2c-calendar-blank-outline" iconSize="40"/>
-            <Label text="There are no upcoming events right now. You will be told as soon as a new one is created."
+            <Label text="There are no other events to apply to right now. You will be told as soon as a new one is created."
                    styleClass="caption" wrapText="true"/>
         </VBox>
-    </VBox>
-
-    <!-- ===== Events I volunteered at (started, completed or cancelled) ===== -->
-    <VBox fx:id="myEventsCard" styleClass="card" visible="false" managed="false">
-        <Label text="My volunteering" styleClass="card-title"/>
-        <VBox fx:id="myEventList" spacing="10"/>
     </VBox>
 </VBox>

@@ -10,6 +10,7 @@ import com.nonprofit.model.enums.NeedCategory;
 import com.nonprofit.model.enums.NeedStatus;
 import com.nonprofit.service.BeneficiaryService;
 import com.nonprofit.util.UserSession;
+import com.nonprofit.view.LoadingState;
 import com.nonprofit.view.Toast;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -22,6 +23,7 @@ import javafx.scene.layout.HBox;
 
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.concurrent.Callable;
 
 /**
  * Controller for beneficiary-portal.fxml.
@@ -53,6 +55,7 @@ public class BeneficiaryPortalController {
     @FXML private Spinner<Integer> clothingUnitsSpinner;
     @FXML private TextField clothingNoteField;
 
+    @FXML private Node page;
     @FXML private Button submitNeedBtn;
     @FXML private Label needFormError;
 
@@ -148,14 +151,28 @@ public class BeneficiaryPortalController {
             submitNeedBtn.setDisable(true);
             return;
         }
-        try {
-            activeBeneficiary = service.getBeneficiaryDetails(sessionBeneficiary.getId())
-                    .orElse(sessionBeneficiary);
-            UserSession.setCurrentUser(activeBeneficiary);
+        LoadingState needsLoading = new LoadingState("Loading your requests…");
+        LoadingState receivedLoading = new LoadingState("Loading received aid…");
+        needsMaster.clear();
+        needsTable.setPlaceholder(needsLoading);
+        receivedTable.getItems().clear();
+        receivedTable.setPlaceholder(receivedLoading);
+        submitNeedBtn.setDisable(true);
+        Background.run(() -> service.getBeneficiaryDetails(sessionBeneficiary.getId())
+                .orElseThrow(() -> new IllegalStateException("Your account could not be found.")), loaded -> {
+            if (UserSession.getCurrentUser() == sessionBeneficiary) { // not signed out in the meantime
+                UserSession.setCurrentUser(loaded);
+            }
+            activeBeneficiary = loaded;
+            submitNeedBtn.setDisable(false);
+            needsTable.setPlaceholder(new Label("No requests found."));
+            receivedTable.setPlaceholder(new Label("No aid received yet."));
             refreshView();
-        } catch (Exception e) {
-            needFormError.setText("Could not load beneficiary data: " + e.getMessage());
-        }
+        }, "Your requests could not be loaded. Check your connection, then click Refresh.", message -> {
+            needsLoading.fail(message);
+            receivedLoading.fail(message);
+            Toast.error(submitNeedBtn, message);
+        });
     }
 
     private void refreshView() {
@@ -182,37 +199,51 @@ public class BeneficiaryPortalController {
             return;
         }
 
+        Beneficiary beneficiary = activeBeneficiary;
         NeedCategory category = needCategoryCombo.getValue();
-        try {
-            if (category == NeedCategory.FINANCIAL) {
-                double amount;
-                try {
-                    amount = Double.parseDouble(financialAmountField.getText().trim());
-                } catch (NumberFormatException e) {
-                    needFormError.setText("Amount must be a valid number in EGP.");
-                    return;
-                }
-                service.submitFinancialNeed(activeBeneficiary, amount, financialNoteField.getText());
+        if (category == NeedCategory.FINANCIAL) {
+            double amount;
+            try {
+                amount = Double.parseDouble(financialAmountField.getText().trim());
+            } catch (NumberFormatException e) {
+                needFormError.setText("Amount must be a valid number in EGP.");
+                return;
+            }
+            String note = financialNoteField.getText();
+            submitNeed(() -> service.submitFinancialNeed(beneficiary, amount, note), () -> {
                 financialAmountField.clear();
                 financialNoteField.clear();
-            } else if (category == NeedCategory.FOOD) {
-                service.submitFoodNeed(activeBeneficiary, foodTypeCombo.getValue(),
-                        foodUnitsSpinner.getValue(), foodNoteField.getText());
+            });
+        } else if (category == NeedCategory.FOOD) {
+            FoodType type = foodTypeCombo.getValue();
+            int units = foodUnitsSpinner.getValue();
+            String note = foodNoteField.getText();
+            submitNeed(() -> service.submitFoodNeed(beneficiary, type, units, note), () -> {
                 foodNoteField.clear();
                 foodUnitsSpinner.getValueFactory().setValue(1);
-            } else if (category == NeedCategory.CLOTHING) {
-                service.submitClothingNeed(activeBeneficiary, clothingCatCombo.getValue(),
-                        clothingGenderCombo.getValue(), clothingSizeCombo.getValue(),
-                        clothingUnitsSpinner.getValue(), clothingNoteField.getText());
+            });
+        } else if (category == NeedCategory.CLOTHING) {
+            ClothingCategory type = clothingCatCombo.getValue();
+            GenderCategory gender = clothingGenderCombo.getValue();
+            ClothingSize size = clothingSizeCombo.getValue();
+            int units = clothingUnitsSpinner.getValue();
+            String note = clothingNoteField.getText();
+            submitNeed(() -> service.submitClothingNeed(beneficiary, type, gender, size, units, note), () -> {
                 clothingNoteField.clear();
                 clothingUnitsSpinner.getValueFactory().setValue(1);
-            }
+            });
+        }
+    }
+
+    private void submitNeed(Callable<Need> work, Runnable clearForm) {
+        Background.save(page, submitNeedBtn, work, saved -> {
+            clearForm.run();
             refreshView();
             Toast.success(submitNeedBtn, "Need request submitted successfully.");
-        } catch (Exception e) {
-            needFormError.setText(e.getMessage());
+        }, "Your request could not be saved. Check your connection and try again.", message -> {
+            needFormError.setText(message);
             Toast.error(submitNeedBtn, "Failed to submit need.");
-        }
+        });
     }
 
     @FXML

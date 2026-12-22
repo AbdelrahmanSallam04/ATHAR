@@ -23,18 +23,22 @@ import com.nonprofit.pattern.strategy.matching.VolunteerMatch;
 import com.nonprofit.service.EventService;
 import com.nonprofit.util.UserSession;
 import com.nonprofit.view.ChipGroup;
+import com.nonprofit.view.LoadingState;
 import com.nonprofit.view.Toast;
 import javafx.collections.FXCollections;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.*;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.stage.WindowEvent;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.text.SimpleDateFormat;
@@ -72,6 +76,7 @@ public class EventsController {
     @FXML private Label publishedLabel;
     @FXML private ComboBox<String> statusFilter;
     @FXML private VBox eventList;
+    @FXML private LoadingState loadingState;
     @FXML private VBox emptyState;
     @FXML private Label emptyLabel;
     @FXML private Button undoButton;
@@ -125,11 +130,15 @@ public class EventsController {
         };
         task.setOnSucceeded(e -> {
             loadedEvents = task.getValue();
+            loadingState.hide();
+            statusFilter.setDisable(false);
             renderEvents();
         });
         task.setOnFailed(e -> {
             task.getException().printStackTrace();
-            Toast.error(eventList, "Events could not be loaded. Check your connection and try again.");
+            String message = "Events could not be loaded. Check your connection and try again.";
+            loadingState.fail(message);
+            Toast.error(eventList, message);
         });
         Thread worker = new Thread(task, "events-loader");
         worker.setDaemon(true);
@@ -187,17 +196,18 @@ public class EventsController {
                 + (event.getWaitingList().isEmpty() ? "" : " · " + event.getWaitingList().size() + " waiting"));
         Label volunteers = meta("mdi2h-hand-heart-outline",
                 event.getAcceptedVolunteers().size() + " volunteers accepted");
-        HBox metaRow = new HBox(18, when, where, capacity, volunteers);
+        FlowPane metaRow = new FlowPane(18, 6, when, where, capacity, volunteers);
 
         Label details = new Label(event.getDetails());
         details.getStyleClass().add("caption");
         details.setWrapText(true);
 
-        VBox info = new VBox(6, titleRow, metaRow, details);
+        // Below the details and wrapping, so up to five buttons stay readable in a small window
+        FlowPane actions = new FlowPane(8, 8);
+        VBox.setMargin(actions, new Insets(6, 0, 0, 0));
+        VBox info = new VBox(6, titleRow, metaRow, details, actions);
         HBox.setHgrow(info, Priority.ALWAYS);
 
-        HBox actions = new HBox(8);
-        actions.setAlignment(Pos.CENTER_RIGHT);
         long pending = eventService.countPending(event);
         Button review = new Button(pending > 0 ? "Applications (" + pending + " new)" : "Applications");
         review.setGraphic(new FontIcon("mdi2c-clipboard-account-outline"));
@@ -257,7 +267,7 @@ public class EventsController {
             actions.getChildren().add(cancel);
         }
 
-        HBox row = new HBox(dateBox, info, actions);
+        HBox row = new HBox(dateBox, info);
         row.getStyleClass().add("event-row");
         if (status == EventStatus.CANCELLED) {
             row.getStyleClass().add("cancelled");
@@ -269,6 +279,7 @@ public class EventsController {
         Label label = new Label(text);
         label.setGraphic(new FontIcon(icon));
         label.getStyleClass().add("event-meta");
+        label.setWrapText(true);
         return label;
     }
 
@@ -352,7 +363,7 @@ public class EventsController {
         Label skillLabel = meta("mdi2s-star-outline", skills);
         Label applied = meta("mdi2c-clock-outline", "Applied "
                 + new SimpleDateFormat("MMM d, HH:mm", Locale.ENGLISH).format(application.getAppliedAt()));
-        VBox info = new VBox(6, titleRow, new HBox(18, contact, applied), skillLabel);
+        VBox info = new VBox(6, titleRow, new FlowPane(18, 6, contact, applied), skillLabel);
         HBox.setHgrow(info, Priority.ALWAYS);
 
         // Approved volunteers: their tasks and certificate for this event
@@ -400,7 +411,9 @@ public class EventsController {
             actions.getChildren().addAll(reject, approve);
         }
 
-        HBox row = new HBox(info, actions);
+        actions.setMinWidth(Region.USE_PREF_SIZE); // the text wraps instead of the buttons being cut off
+        HBox row = new HBox(12, info, actions);
+        row.setAlignment(Pos.CENTER_LEFT);
         row.getStyleClass().add("event-row");
         return row;
     }
@@ -513,6 +526,8 @@ public class EventsController {
         scroll.setFitToWidth(true);
         scroll.setPrefHeight(260);
         scroll.setStyle("-fx-background-color: transparent;");
+        Dialog<Void> dialog = new Dialog<>();
+        stayOpenWhileSaving(dialog);
 
         TextField description = new TextField();
         description.setPromptText("e.g. Welcome guests at the entrance");
@@ -567,25 +582,20 @@ public class EventsController {
             }
         };
         add.setOnAction(e -> {
-            try {
-                eventService.addTask(event, description.getText(), skills.getSelected());
+            String task = description.getText();
+            List<String> required = skills.getSelected();
+            Background.save(dialog.getDialogPane(), add, () -> eventService.addTask(event, task, required), saved -> {
                 description.clear();
                 skills.setSelected(List.of());
                 error.setText("");
                 fill[0].run();
-            } catch (IllegalArgumentException | IllegalStateException ex) {
-                error.setText(ex.getMessage());
-            } catch (RuntimeException ex) {
-                ex.printStackTrace();
-                error.setText("The task could not be saved. Check your connection and try again.");
-            }
+            }, "The task could not be saved. Check your connection and try again.", error::setText);
         });
         fill[0].run();
 
         VBox content = new VBox(12, form, error, scroll);
         content.setPrefWidth(640);
         content.setStyle("-fx-padding: 8 8 0 8;");
-        Dialog<Void> dialog = new Dialog<>();
         dialog.initOwner(eventList.getScene().getWindow());
         dialog.getDialogPane().getStylesheets().addAll(eventList.getScene().getStylesheets());
         dialog.setTitle("Event tasks");
@@ -764,6 +774,8 @@ public class EventsController {
         scroll.setStyle("-fx-background-color: transparent;");
         Label summary = new Label();
         summary.getStyleClass().add("caption");
+        Dialog<Void> dialog = new Dialog<>();
+        stayOpenWhileSaving(dialog);
         Label error = new Label();
         error.getStyleClass().add("error-text");
         error.setWrapText(true);
@@ -794,17 +806,18 @@ public class EventsController {
                 } else if (event.getStatus() == EventStatus.ONGOING) {
                     Button mark = new Button("Mark attended");
                     mark.getStyleClass().add("btn-accent");
+                    mark.setMinWidth(Region.USE_PREF_SIZE);
                     mark.setOnAction(e -> {
-                        try {
+                        Background.save(dialog.getDialogPane(), mark, () -> {
                             eventService.markAttendance(event, ticket);
+                            return null;
+                        }, done -> {
                             error.setText("");
-                        } catch (IllegalArgumentException | IllegalStateException ex) {
-                            error.setText(ex.getMessage());
-                        } catch (RuntimeException ex) {
-                            ex.printStackTrace();
-                            error.setText("Attendance could not be saved. Check your connection and try again.");
-                        }
-                        fill[0].run();
+                            fill[0].run();
+                        }, "Attendance could not be saved. Check your connection and try again.", message -> {
+                            dialog.close(); // reloads the events, so the ticket shows what is really saved
+                            Toast.error(eventList, message);
+                        });
                     });
                     row.getChildren().add(mark);
                 }
@@ -826,7 +839,6 @@ public class EventsController {
         VBox content = new VBox(12, summary, error, scroll);
         content.setPrefWidth(560);
         content.setStyle("-fx-padding: 8 8 0 8;");
-        Dialog<Void> dialog = new Dialog<>();
         dialog.initOwner(eventList.getScene().getWindow());
         dialog.getDialogPane().getStylesheets().addAll(eventList.getScene().getStylesheets());
         dialog.setTitle("Attendees");
@@ -963,27 +975,31 @@ public class EventsController {
         ButtonType createType = new ButtonType("Create and notify volunteers", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, createType);
 
-        Event[] created = new Event[1];
-        // Keep the dialog open until the service accepts the form
-        dialog.getDialogPane().lookupButton(createType).addEventFilter(javafx.event.ActionEvent.ACTION, e -> {
+        stayOpenWhileSaving(dialog);
+        Button create = (Button) dialog.getDialogPane().lookupButton(createType);
+        // The dialog closes only once the event is saved, so nothing typed is lost
+        create.addEventFilter(javafx.event.ActionEvent.ACTION, e -> {
+            e.consume();
+            error.setText("");
             try {
                 capacity.commitValue();
                 Date when = toDate(date.getValue(), time.getText());
                 EventCreator creator = createEventCreator(type.getValue(), targetAmount.getText(),
                         ticketPrice.getText(), instructor.getText(), materials.getText(), targetArea.getText());
-                created[0] = requireManager().createEvent(creator, name.getText(), when,
-                        location.getText(), capacity.getValue());
+                String eventName = name.getText();
+                String place = location.getText();
+                int seats = capacity.getValue();
+                Background.save(dialog.getDialogPane(), create,
+                        () -> requireManager().createEvent(creator, eventName, when, place, seats), dialog::setResult,
+                        "The event could not be saved. Check your connection and try again.", error::setText);
             } catch (IllegalArgumentException ex) {
                 error.setText(ex.getMessage());
-                e.consume();
             } catch (RuntimeException ex) {
-                // Saving to the database failed: keep the dialog open so nothing typed is lost
                 ex.printStackTrace();
-                error.setText("The event could not be saved. Check your connection and try again.");
-                e.consume();
+                error.setText("Check the form: one of the values is not valid.");
             }
         });
-        dialog.setResultConverter(button -> button == createType ? created[0] : null);
+        dialog.setResultConverter(button -> null);
 
         dialog.showAndWait().ifPresent(event -> {
             statusFilter.getSelectionModel().select(SHOW_ALL);
@@ -1054,6 +1070,22 @@ public class EventsController {
     private static void setShown(Region node, boolean shown) {
         node.setVisible(shown);
         node.setManaged(shown);
+    }
+
+    /** Background.save locks the dialog; closing it before the answer would hide what happened. */
+    private static void stayOpenWhileSaving(Dialog<?> dialog) {
+        DialogPane pane = dialog.getDialogPane();
+        dialog.setOnCloseRequest(e -> {
+            if (pane.isDisable()) {
+                e.consume();
+            }
+        });
+        // The window's X hides the dialog even when the request above is refused
+        pane.getScene().getWindow().addEventFilter(WindowEvent.WINDOW_CLOSE_REQUEST, e -> {
+            if (pane.isDisable()) {
+                e.consume();
+            }
+        });
     }
 
     private Alert styledAlert(Alert.AlertType type, String title) {

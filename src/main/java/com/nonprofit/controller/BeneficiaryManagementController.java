@@ -7,7 +7,6 @@ import com.nonprofit.model.FinancialNeed;
 import com.nonprofit.model.FoodItem;
 import com.nonprofit.model.FoodNeed;
 import com.nonprofit.model.Need;
-import com.nonprofit.model.OrganizationFund;
 import com.nonprofit.model.enums.ClothingCategory;
 import com.nonprofit.model.enums.ClothingSize;
 import com.nonprofit.model.enums.FoodType;
@@ -15,6 +14,7 @@ import com.nonprofit.model.enums.GenderCategory;
 import com.nonprofit.model.enums.NeedStatus;
 import com.nonprofit.pattern.template.donation.Donation;
 import com.nonprofit.service.BeneficiaryService;
+import com.nonprofit.view.LoadingState;
 import com.nonprofit.view.Toast;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -30,6 +30,8 @@ import javafx.util.StringConverter;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.function.Consumer;
 
 /**
  * Controller for beneficiary-management.fxml.
@@ -45,6 +47,7 @@ public class BeneficiaryManagementController {
     @FXML private Label incomingDonationsLabel;
     @FXML private Label openNeedsLabel;
     @FXML private Label totalCoveredLabel;
+    @FXML private Node page;
     @FXML private Label feedbackLabel;
 
     // Section tabs & panes
@@ -140,6 +143,8 @@ public class BeneficiaryManagementController {
     private final FilteredList<Donation> filteredIncoming = new FilteredList<>(incomingMaster, d -> true);
 
     private Need selectedNeed;
+    /** True while the stock filters are set for a selected need, so the stock is loaded once, not per filter. */
+    private boolean settingFilters;
 
     @FXML
     private void initialize() {
@@ -314,11 +319,20 @@ public class BeneficiaryManagementController {
 
     // ─── Data Loading ─────────────────────────────────────────────────────────
 
+    /** Loads the fund, incoming donations and beneficiaries side by side, off the UI thread. */
     private void loadData() {
         feedbackLabel.setText("");
-        try {
-            refreshIncomingDonations();
-            List<Beneficiary> loaded = service.getAllBeneficiaries();
+        generateSingleReportBtn.setDisable(true);
+        generateAllReportBtn.setDisable(true);
+        LoadingState needsLoading = new LoadingState("Loading requests…");
+        LoadingState beneficiariesLoading = new LoadingState("Loading beneficiaries…");
+        needsTable.setPlaceholder(needsLoading);
+        beneficiariesTable.setPlaceholder(beneficiariesLoading);
+        refreshIncomingDonations();
+        refreshFundBalance();
+        Background.run(service::getAllBeneficiaries, loaded -> {
+            needsTable.setPlaceholder(new Label("No requests found."));
+            beneficiariesTable.setPlaceholder(new Label("No beneficiaries found."));
             allBeneficiariesMaster.setAll(loaded);
 
             List<Need> flattenedNeeds = new ArrayList<>();
@@ -341,13 +355,14 @@ public class BeneficiaryManagementController {
             generateSingleReportBtn.setDisable(loaded.isEmpty());
             generateAllReportBtn.setDisable(loaded.isEmpty());
 
-            refreshFundBalance();
             refreshGlobalStats();
             syncStatusControls();
             updateFulfillmentPane();
-        } catch (Exception e) {
-            feedbackLabel.setText("Failed to load data: " + e.getMessage());
-        }
+        }, "Beneficiaries could not be loaded. Check your connection and try again.", message -> {
+            needsLoading.fail(message);
+            beneficiariesLoading.fail(message);
+            feedbackLabel.setText(message);
+        });
     }
 
     private void selectFirstReportBeneficiary(List<Beneficiary> loaded) {
@@ -359,56 +374,64 @@ public class BeneficiaryManagementController {
     }
 
     private void refreshIncomingDonations() {
-        try {
-            incomingMaster.setAll(service.getIncomingInKindDonations());
-            incomingDonationsLabel.setText(String.valueOf(incomingMaster.size()));
-            markReceivedBtn.setDisable(true);
-            cancelDonationBtn.setDisable(true);
-        } catch (Exception e) {
-            incomingMaster.clear();
-            incomingDonationsLabel.setText("—");
-        }
+        LoadingState loading = new LoadingState("Loading incoming donations…");
+        incomingDonationsTable.setPlaceholder(loading);
+        incomingMaster.clear(); // also clears the selection, so a donation can't be handled twice
+        incomingDonationsLabel.setText("–");
+        markReceivedBtn.setDisable(true);
+        cancelDonationBtn.setDisable(true);
+        Background.run(service::getIncomingInKindDonations, donations -> {
+            incomingDonationsTable.setPlaceholder(new Label("No incoming donations."));
+            incomingMaster.setAll(donations);
+            incomingDonationsLabel.setText(String.valueOf(donations.size()));
+        }, "Incoming donations could not be loaded. Check your connection and try again.", loading::fail);
     }
 
     private void refreshFundBalance() {
-        try {
-            OrganizationFund fund = service.getOrganizationFund();
+        Background.run(service::getOrganizationFund, fund -> {
             String formatted = String.format("EGP %,.2f", fund.getTotalAvailable());
             availableFundsLabel.setText(formatted);
             fundBalanceHint.setText("Available Organization Fund: " + formatted);
-        } catch (Exception e) {
+        }, "Could not load fund balance.", message -> {
             availableFundsLabel.setText("EGP —");
-            fundBalanceHint.setText("Could not load fund balance.");
-        }
+            fundBalanceHint.setText(message);
+        });
     }
 
     private void refreshAvailableFood() {
-        try {
-            String raw = foodTypeFilterCombo.getValue();
-            FoodType filter = (raw == null || ALL_FILTER.equals(raw)) ? null : FoodType.valueOf(raw);
-            availableFoodList.setItems(FXCollections.observableArrayList(service.getAvailableFoodItems(filter)));
-        } catch (Exception e) {
-            availableFoodList.setItems(FXCollections.emptyObservableList());
-            feedbackLabel.setText("Could not load available food items: " + e.getMessage());
+        if (settingFilters) {
+            return;
         }
+        String raw = foodTypeFilterCombo.getValue();
+        FoodType filter = (raw == null || ALL_FILTER.equals(raw)) ? null : FoodType.valueOf(raw);
+        loadStock(availableFoodList, () -> service.getAvailableFoodItems(filter), "food");
     }
 
     private void refreshAvailableClothing() {
-        try {
-            String catRaw = clothingCatFilterCombo.getValue();
-            String genRaw = clothingGenderFilterCombo.getValue();
-            String sizeRaw = clothingSizeFilterCombo.getValue();
-
-            ClothingCategory cat = (catRaw == null || ALL_FILTER.equals(catRaw)) ? null : ClothingCategory.valueOf(catRaw);
-            GenderCategory gen = (genRaw == null || ALL_FILTER.equals(genRaw)) ? null : GenderCategory.valueOf(genRaw);
-            ClothingSize size = (sizeRaw == null || ALL_FILTER.equals(sizeRaw)) ? null : ClothingSize.valueOf(sizeRaw);
-
-            availableClothingList.setItems(FXCollections.observableArrayList(
-                    service.getAvailableClothingItems(cat, gen, size)));
-        } catch (Exception e) {
-            availableClothingList.setItems(FXCollections.emptyObservableList());
-            feedbackLabel.setText("Could not load available clothing items: " + e.getMessage());
+        if (settingFilters) {
+            return;
         }
+        String catRaw = clothingCatFilterCombo.getValue();
+        String genRaw = clothingGenderFilterCombo.getValue();
+        String sizeRaw = clothingSizeFilterCombo.getValue();
+
+        ClothingCategory cat = (catRaw == null || ALL_FILTER.equals(catRaw)) ? null : ClothingCategory.valueOf(catRaw);
+        GenderCategory gen = (genRaw == null || ALL_FILTER.equals(genRaw)) ? null : GenderCategory.valueOf(genRaw);
+        ClothingSize size = (sizeRaw == null || ALL_FILTER.equals(sizeRaw)) ? null : ClothingSize.valueOf(sizeRaw);
+        loadStock(availableClothingList, () -> service.getAvailableClothingItems(cat, gen, size), "clothing");
+    }
+
+    /** Fills a stock list. Its spinner marks the latest request, so a slow older answer is ignored. */
+    private static <T> void loadStock(ListView<T> list, Callable<List<T>> work, String kind) {
+        LoadingState loading = new LoadingState("Loading available " + kind + "…");
+        list.setItems(FXCollections.observableArrayList());
+        list.setPlaceholder(loading);
+        Background.run(work, items -> {
+            if (list.getPlaceholder() == loading) {
+                list.setPlaceholder(new Label("No matching " + kind + " in stock."));
+                list.setItems(FXCollections.observableArrayList(items));
+            }
+        }, "Available " + kind + " could not be loaded. Check your connection and try again.", loading::fail);
     }
 
     private void refreshGlobalStats() {
@@ -477,12 +500,16 @@ public class BeneficiaryManagementController {
         if (selectedNeed instanceof FinancialNeed fn) {
             financialAmountField.setText(formatQty(fn.getRequestedAmount()));
         } else if (selectedNeed instanceof FoodNeed foodNeed) {
+            settingFilters = true;
             foodTypeFilterCombo.setValue(foodNeed.getFoodType() != null ? foodNeed.getFoodType().name() : ALL_FILTER);
+            settingFilters = false;
             refreshAvailableFood();
         } else if (selectedNeed instanceof ClothingNeed cn) {
+            settingFilters = true;
             clothingCatFilterCombo.setValue(cn.getClothingCategory() != null ? cn.getClothingCategory().name() : ALL_FILTER);
             clothingGenderFilterCombo.setValue(cn.getGender() != null ? cn.getGender().name() : ALL_FILTER);
             clothingSizeFilterCombo.setValue(cn.getSize() != null ? cn.getSize().name() : ALL_FILTER);
+            settingFilters = false;
             refreshAvailableClothing();
         }
 
@@ -590,15 +617,14 @@ public class BeneficiaryManagementController {
         feedbackLabel.setText("");
         Donation selected = incomingDonationsTable.getSelectionModel().getSelectedItem();
         if (selected == null) return;
-        try {
+        save(markReceivedBtn, () -> {
             service.markDonationReceived(selected);
+            return null;
+        }, done -> {
             refreshIncomingDonations();
             updateFulfillmentPane();
             Toast.success(markReceivedBtn, "Donation marked RECEIVED — items are now AVAILABLE.");
-        } catch (Exception e) {
-            feedbackLabel.setText("Failed to mark donation received: " + e.getMessage());
-            Toast.error(markReceivedBtn, "Action failed.");
-        }
+        }, "Action failed.");
     }
 
     @FXML
@@ -606,14 +632,13 @@ public class BeneficiaryManagementController {
         feedbackLabel.setText("");
         Donation selected = incomingDonationsTable.getSelectionModel().getSelectedItem();
         if (selected == null) return;
-        try {
+        save(cancelDonationBtn, () -> {
             service.cancelDonation(selected);
+            return null;
+        }, done -> {
             refreshIncomingDonations();
             Toast.success(cancelDonationBtn, "Donation cancelled.");
-        } catch (Exception e) {
-            feedbackLabel.setText("Failed to cancel donation: " + e.getMessage());
-            Toast.error(cancelDonationBtn, "Action failed.");
-        }
+        }, "Action failed.");
     }
 
     // ─── Manager Actions (Command Pattern) ───────────────────────────────────
@@ -625,27 +650,16 @@ public class BeneficiaryManagementController {
         NeedStatus target = changeStatusCombo.getValue();
         if (target == null || target == selectedNeed.getStatus()) return;
 
-        try {
-            boolean revertedFulfillment = service.changeNeedStatus(
-                    selectedNeed.getBeneficiary(), selectedNeed, target);
+        Need need = selectedNeed;
+        save(updateStatusBtn, () -> service.changeNeedStatus(need.getBeneficiary(), need, target), revertedFulfillment -> {
             if (revertedFulfillment) {
                 refreshFundBalance();
             }
-            needsTable.refresh();
-            beneficiariesTable.refresh();
-            refreshSelectedBeneficiaryReceived(beneficiariesTable.getSelectionModel().getSelectedItem());
-            refreshGlobalStats();
-            syncStatusControls();
-            updateFulfillmentPane();
-
-            String msg = revertedFulfillment
+            refreshAfterNeedChange();
+            Toast.success(updateStatusBtn, revertedFulfillment
                     ? "Status changed to " + target + " (allocated aid returned to fund/stock)."
-                    : "Request status changed to " + target + ".";
-            Toast.success(updateStatusBtn, msg);
-        } catch (Exception e) {
-            feedbackLabel.setText(e.getMessage());
-            Toast.error(updateStatusBtn, "Could not update status.");
-        }
+                    : "Request status changed to " + target + ".");
+        }, "Could not update status.");
     }
 
     @FXML
@@ -654,36 +668,51 @@ public class BeneficiaryManagementController {
         if (selectedNeed == null) return;
         Beneficiary owner = selectedNeed.getBeneficiary();
 
-        try {
-            if (selectedNeed instanceof FinancialNeed fn) {
-                double amount;
-                try {
-                    amount = Double.parseDouble(financialAmountField.getText().trim());
-                } catch (NumberFormatException e) {
-                    feedbackLabel.setText("Amount must be a valid number in EGP.");
-                    return;
-                }
-                service.fulfillFinancialNeed(owner, fn, amount);
-            } else if (selectedNeed instanceof FoodNeed foodNeed) {
-                List<FoodItem> chosen = new ArrayList<>(availableFoodList.getSelectionModel().getSelectedItems());
-                service.fulfillFoodNeed(owner, foodNeed, chosen);
-            } else if (selectedNeed instanceof ClothingNeed clothingNeed) {
-                List<ClothingItem> chosen = new ArrayList<>(availableClothingList.getSelectionModel().getSelectedItems());
-                service.fulfillClothingNeed(owner, clothingNeed, chosen);
+        if (selectedNeed instanceof FinancialNeed fn) {
+            double amount;
+            try {
+                amount = Double.parseDouble(financialAmountField.getText().trim());
+            } catch (NumberFormatException e) {
+                feedbackLabel.setText("Amount must be a valid number in EGP.");
+                return;
             }
-
-            refreshFundBalance();
-            needsTable.refresh();
-            beneficiariesTable.refresh();
-            refreshSelectedBeneficiaryReceived(beneficiariesTable.getSelectionModel().getSelectedItem());
-            refreshGlobalStats();
-            syncStatusControls();
-            updateFulfillmentPane();
-            Toast.success(fulfillBtn, "Request fulfilled successfully.");
-        } catch (Exception e) {
-            feedbackLabel.setText(e.getMessage());
-            Toast.error(fulfillBtn, "Fulfillment failed.");
+            fulfill(() -> service.fulfillFinancialNeed(owner, fn, amount));
+        } else if (selectedNeed instanceof FoodNeed foodNeed) {
+            List<FoodItem> chosen = new ArrayList<>(availableFoodList.getSelectionModel().getSelectedItems());
+            fulfill(() -> service.fulfillFoodNeed(owner, foodNeed, chosen));
+        } else if (selectedNeed instanceof ClothingNeed clothingNeed) {
+            List<ClothingItem> chosen = new ArrayList<>(availableClothingList.getSelectionModel().getSelectedItems());
+            fulfill(() -> service.fulfillClothingNeed(owner, clothingNeed, chosen));
         }
+    }
+
+    private void fulfill(Runnable work) {
+        save(fulfillBtn, () -> {
+            work.run();
+            return null;
+        }, done -> {
+            refreshFundBalance();
+            refreshAfterNeedChange();
+            Toast.success(fulfillBtn, "Request fulfilled successfully.");
+        }, "Fulfillment failed.");
+    }
+
+    private void refreshAfterNeedChange() {
+        needsTable.refresh();
+        beneficiariesTable.refresh();
+        refreshSelectedBeneficiaryReceived(beneficiariesTable.getSelectionModel().getSelectedItem());
+        refreshGlobalStats();
+        syncStatusControls();
+        updateFulfillmentPane();
+    }
+
+    /** Saves in the background with the page locked, so nothing on it changes in the meantime. */
+    private <T> void save(Button source, Callable<T> work, Consumer<T> onSuccess, String failedToast) {
+        Background.save(page, source, work, onSuccess,
+                "Your change could not be saved. Check your connection and try again.", message -> {
+                    feedbackLabel.setText(message);
+                    Toast.error(source, failedToast);
+                });
     }
 
     // ─── Impact Reports (Decorator Pattern: Single & All Beneficiaries) ──────

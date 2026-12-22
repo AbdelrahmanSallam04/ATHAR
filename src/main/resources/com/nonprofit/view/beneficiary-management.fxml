@@ -6,6 +6,7 @@
 
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.nonprofit.controller.BeneficiaryManagementController"
+      fx:id="page"
       spacing="18">
 
     <!-- Header -->
@@ -19,19 +20,19 @@
     <HBox spacing="16">
         <VBox styleClass="stat-card, gold" HBox.hgrow="ALWAYS">
             <Label text="AVAILABLE FUNDS" styleClass="stat-label"/>
-            <Label fx:id="availableFundsLabel" text="EGP 0.00" styleClass="stat-value"/>
+            <Label fx:id="availableFundsLabel" text="EGP –" styleClass="stat-value"/>
         </VBox>
         <VBox styleClass="stat-card" HBox.hgrow="ALWAYS">
             <Label text="INCOMING DONATIONS" styleClass="stat-label"/>
-            <Label fx:id="incomingDonationsLabel" text="0" styleClass="stat-value"/>
+            <Label fx:id="incomingDonationsLabel" text="–" styleClass="stat-value"/>
         </VBox>
         <VBox styleClass="stat-card" HBox.hgrow="ALWAYS">
             <Label text="OPEN NEEDS" styleClass="stat-label"/>
-            <Label fx:id="openNeedsLabel" text="0" styleClass="stat-value"/>
+            <Label fx:id="openNeedsLabel" text="–" styleClass="stat-value"/>
         </VBox>
         <VBox styleClass="stat-card" HBox.hgrow="ALWAYS">
             <Label text="COVERED NEEDS" styleClass="stat-label"/>
-            <Label fx:id="totalCoveredLabel" text="0" styleClass="stat-value"/>
+            <Label fx:id="totalCoveredLabel" text="–" styleClass="stat-value"/>
         </VBox>
     </HBox>
 
@@ -119,7 +120,7 @@
 
             <!-- FinancialNeed Fulfillment Pane -->
             <VBox fx:id="financialFulfillBox" spacing="10" visible="false" managed="false">
-                <Label fx:id="fundBalanceHint" text="Available Organization Fund: EGP 0.00"
+                <Label fx:id="fundBalanceHint" text="Loading the fund balance…"
                        styleClass="badge, badge-gold"/>
                 <VBox spacing="6">
                     <Label text="Disbursement Amount (EGP) *" styleClass="field-label"/>

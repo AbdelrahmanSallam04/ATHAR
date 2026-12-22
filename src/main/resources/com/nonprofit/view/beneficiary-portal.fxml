@@ -6,6 +6,7 @@
 
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.nonprofit.controller.BeneficiaryPortalController"
+      fx:id="page"
       spacing="20">
 
     <!-- Header -->
@@ -24,15 +25,15 @@
     <HBox spacing="16">
         <VBox styleClass="stat-card, gold" HBox.hgrow="ALWAYS">
             <Label text="TOTAL NEEDS" styleClass="stat-label"/>
-            <Label fx:id="totalNeedsLabel" text="0" styleClass="stat-value"/>
+            <Label fx:id="totalNeedsLabel" text="–" styleClass="stat-value"/>
         </VBox>
         <VBox styleClass="stat-card" HBox.hgrow="ALWAYS">
             <Label text="PENDING / APPROVED" styleClass="stat-label"/>
-            <Label fx:id="openNeedsLabel" text="0" styleClass="stat-value"/>
+            <Label fx:id="openNeedsLabel" text="–" styleClass="stat-value"/>
         </VBox>
         <VBox styleClass="stat-card" HBox.hgrow="ALWAYS">
             <Label text="COVERED NEEDS" styleClass="stat-label"/>
-            <Label fx:id="coveredNeedsLabel" text="0" styleClass="stat-value"/>
+            <Label fx:id="coveredNeedsLabel" text="–" styleClass="stat-value"/>
         </VBox>
     </HBox>
 

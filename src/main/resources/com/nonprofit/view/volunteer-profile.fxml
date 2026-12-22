@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import com.nonprofit.view.LoadingState?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
@@ -15,25 +16,29 @@
         </VBox>
         <VBox styleClass="stat-card, gold" minWidth="240">
             <Label text="TOTAL HOURS" styleClass="stat-label"/>
-            <Label fx:id="hoursLabel" text="0" styleClass="stat-value"/>
+            <Label fx:id="hoursLabel" text="–" styleClass="stat-value"/>
             <Label text="Given at ATHAR events" styleClass="caption"/>
         </VBox>
     </HBox>
 
     <VBox styleClass="card" spacing="14">
-        <Label text="My skills" styleClass="card-title"/>
-        <StackPane fx:id="skillsPane" alignment="TOP_LEFT"/>
-        <Label text="Events I enjoy" styleClass="card-title"/>
-        <StackPane fx:id="preferencesPane" alignment="TOP_LEFT"/>
-        <Label text="When I am usually free" styleClass="card-title"/>
-        <StackPane fx:id="availabilityPane" alignment="TOP_LEFT"/>
-        <HBox alignment="CENTER_RIGHT">
-            <Button fx:id="saveButton" text="Save changes" styleClass="btn-primary" onAction="#onSave"/>
-        </HBox>
+        <LoadingState fx:id="profileLoading" text="Loading your profile…"/>
+        <VBox fx:id="profileForm" spacing="14" visible="false" managed="false">
+            <Label text="My skills" styleClass="card-title"/>
+            <StackPane fx:id="skillsPane" alignment="TOP_LEFT"/>
+            <Label text="Events I enjoy" styleClass="card-title"/>
+            <StackPane fx:id="preferencesPane" alignment="TOP_LEFT"/>
+            <Label text="When I am usually free" styleClass="card-title"/>
+            <StackPane fx:id="availabilityPane" alignment="TOP_LEFT"/>
+            <HBox alignment="CENTER_RIGHT">
+                <Button fx:id="saveButton" text="Save changes" styleClass="btn-primary" onAction="#onSave"/>
+            </HBox>
+        </VBox>
     </VBox>
 
     <VBox styleClass="card" spacing="10">
         <Label text="My hours" styleClass="card-title"/>
+        <LoadingState fx:id="hoursLoading" text="Loading your hours…"/>
         <VBox fx:id="hoursList" spacing="10"/>
     </VBox>
 </VBox>

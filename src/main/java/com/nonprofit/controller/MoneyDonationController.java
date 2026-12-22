@@ -66,6 +66,8 @@ public class MoneyDonationController {
     @FXML private VBox fawryDetailsBox;
     @FXML private TextField fawryMobileField;
 
+    @FXML private Label fundraisersLoading;
+
     @FXML private Label paymentErrorBanner;
 
     @FXML private Label summaryDonor;
@@ -206,6 +208,7 @@ public class MoneyDonationController {
 
     /** Loads the published fundraisers (off the UI thread) and keeps the current choice if it is still open. */
     private void loadFundraisers() {
+        showWhen(fundraisersLoading, true);
         Task<List<Fundraiser>> task = new Task<>() {
             @Override
             protected List<Fundraiser> call() {
@@ -213,6 +216,7 @@ public class MoneyDonationController {
             }
         };
         task.setOnSucceeded(e -> {
+            showWhen(fundraisersLoading, false);
             FundraiserOption current = fundraiserCombo.getValue();
             Long currentId = current != null && current.fundraiser() != null ? current.fundraiser().getEventId() : null;
 
@@ -229,6 +233,7 @@ public class MoneyDonationController {
         });
         task.setOnFailed(e -> {
             // Donating still works as a general donation
+            showWhen(fundraisersLoading, false);
             task.getException().printStackTrace();
             fundraiserInfo.setText("Fundraisers could not be loaded; your donation will go to the organization fund.");
         });

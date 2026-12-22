@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import com.nonprofit.view.LoadingState?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
@@ -61,12 +62,13 @@
                 <Label text="Messages you received" styleClass="card-title"/>
                 <Region HBox.hgrow="ALWAYS"/>
                 <Label text="Show" styleClass="field-label"/>
-                <ComboBox fx:id="inboxFilter" prefWidth="170"/>
+                <ComboBox fx:id="inboxFilter" prefWidth="170" disable="true"/>
             </HBox>
             <VBox fx:id="messageList" spacing="8"/>
-            <VBox fx:id="emptyInbox" styleClass="empty-state">
+            <LoadingState fx:id="loadingState" text="Loading your messages…"/>
+            <VBox fx:id="emptyInbox" styleClass="empty-state" visible="false" managed="false">
                 <FontIcon iconLiteral="mdi2e-email-open-outline" iconSize="40"/>
-                <Label fx:id="emptyInboxLabel" text="Loading your messages…" styleClass="caption"/>
+                <Label fx:id="emptyInboxLabel" styleClass="caption"/>
             </VBox>
         </VBox>
     </VBox>

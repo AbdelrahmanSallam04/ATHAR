@@ -4,6 +4,7 @@ import com.nonprofit.service.CommunicationService;
 import com.nonprofit.service.CommunicationService.Audience;
 import com.nonprofit.service.CommunicationService.SentAnnouncement;
 import com.nonprofit.util.UserSession;
+import com.nonprofit.view.LoadingState;
 import com.nonprofit.view.Toast;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
@@ -38,7 +39,7 @@ public class AnnouncementsController {
     @FXML private Button postButton;
     @FXML private VBox postList;
     @FXML private VBox emptyState;
-    @FXML private Label emptyLabel;
+    @FXML private LoadingState loadingState;
 
     private final CommunicationService communicationService = new CommunicationService();
     private final ToggleGroup audienceGroup = new ToggleGroup();
@@ -135,11 +136,15 @@ public class AnnouncementsController {
     // ---------- Sent list ----------
 
     private void loadPosts() {
-        runInBackground(() -> communicationService.getSentAnnouncements(UserSession.getCurrentUser()),
-                this::showPosts, "Could not load announcements.");
+        Background.run(() -> communicationService.getSentAnnouncements(UserSession.getCurrentUser()),
+                this::showPosts, "Announcements could not be loaded. Check your connection and try again.", message -> {
+                    loadingState.fail(message);
+                    Toast.error(postList, message);
+                });
     }
 
     private void showPosts(List<SentAnnouncement> posts) {
+        loadingState.hide();
         postList.getChildren().clear();
         for (SentAnnouncement post : posts) {
             postList.getChildren().add(postRow(post));
@@ -147,7 +152,6 @@ public class AnnouncementsController {
         boolean empty = posts.isEmpty();
         emptyState.setVisible(empty);
         emptyState.setManaged(empty);
-        emptyLabel.setText("Nothing sent yet. Your announcements will appear here.");
     }
 
     private Node postRow(SentAnnouncement post) {

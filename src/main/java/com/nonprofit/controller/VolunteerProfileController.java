@@ -6,6 +6,7 @@ import com.nonprofit.model.enums.Skill;
 import com.nonprofit.service.VolunteerService;
 import com.nonprofit.view.AvailabilityGrid;
 import com.nonprofit.view.ChipGroup;
+import com.nonprofit.view.LoadingState;
 import com.nonprofit.view.Toast;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
@@ -32,6 +33,9 @@ public class VolunteerProfileController {
     @FXML private StackPane preferencesPane;
     @FXML private StackPane availabilityPane;
     @FXML private VBox hoursList;
+    @FXML private VBox profileForm;
+    @FXML private LoadingState profileLoading;
+    @FXML private LoadingState hoursLoading;
     @FXML private Button saveButton;
 
     private final VolunteerService volunteerService = new VolunteerService();
@@ -44,14 +48,16 @@ public class VolunteerProfileController {
         skillsPane.getChildren().setAll(skills);
         preferencesPane.getChildren().setAll(preferences);
         availabilityPane.getChildren().setAll(availability);
-        // Saving is possible once the saved profile is loaded, so it can't be overwritten with blanks
-        saveButton.setDisable(true);
+        // The form appears once the saved profile is loaded, so it can't be overwritten with blanks
         Background.run(volunteerService::reloadSessionVolunteer, this::showProfile,
-                "Your profile could not be loaded. Check your connection and try again.",
-                message -> Toast.error(saveButton, message));
+                "Your profile could not be loaded. Check your connection and try again.", message -> {
+                    nameLabel.setText("");
+                    profileLoading.fail(message);
+                    Toast.error(nameLabel, message);
+                });
         Background.run(volunteerService::getLoggedHours, this::showHours,
                 "Your hours could not be loaded. Check your connection and try again.",
-                message -> Toast.error(saveButton, message));
+                hoursLoading::fail);
     }
 
     private void showProfile(Volunteer volunteer) {
@@ -61,10 +67,13 @@ public class VolunteerProfileController {
         skills.setSelected(volunteer.getSkills());
         preferences.setSelected(volunteer.getPreferences());
         availability.setSelected(volunteer.getAvailability());
-        saveButton.setDisable(false);
+        profileLoading.hide();
+        profileForm.setVisible(true);
+        profileForm.setManaged(true);
     }
 
     private void showHours(List<VolunteerTicket> tickets) {
+        hoursLoading.hide();
         hoursList.getChildren().clear();
         if (tickets.isEmpty()) {
             Label none = new Label("No hours yet. After an event you attended, log them from the Volunteer page.");

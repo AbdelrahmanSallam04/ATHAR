@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import com.nonprofit.view.LoadingState?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
@@ -20,17 +21,17 @@
     <HBox spacing="24">
         <VBox styleClass="stat-card, gold, event-stat" HBox.hgrow="ALWAYS">
             <Label text="OPEN EVENTS" styleClass="stat-label"/>
-            <Label fx:id="availableLabel" text="0" styleClass="stat-value"/>
+            <Label fx:id="availableLabel" text="–" styleClass="stat-value"/>
             <Label text="You can register for these" styleClass="caption"/>
         </VBox>
         <VBox styleClass="stat-card, event-stat" HBox.hgrow="ALWAYS">
             <Label text="MY TICKETS" styleClass="stat-label"/>
-            <Label fx:id="ticketsLabel" text="0" styleClass="stat-value"/>
+            <Label fx:id="ticketsLabel" text="–" styleClass="stat-value"/>
             <Label text="Events you are registered for" styleClass="caption"/>
         </VBox>
         <VBox styleClass="stat-card, event-stat" HBox.hgrow="ALWAYS">
             <Label text="WAITING LIST" styleClass="stat-label"/>
-            <Label fx:id="waitingLabel" text="0" styleClass="stat-value"/>
+            <Label fx:id="waitingLabel" text="–" styleClass="stat-value"/>
             <Label text="You get a place when one becomes free" styleClass="caption"/>
         </VBox>
     </HBox>
@@ -39,7 +40,8 @@
     <VBox styleClass="card">
         <Label text="My tickets" styleClass="card-title"/>
         <VBox fx:id="ticketList" spacing="10"/>
-        <VBox fx:id="noTicketsState" styleClass="empty-state">
+        <LoadingState fx:id="ticketsLoading" text="Loading your tickets…"/>
+        <VBox fx:id="noTicketsState" styleClass="empty-state" visible="false" managed="false">
             <FontIcon iconLiteral="mdi2t-ticket-outline" iconSize="40"/>
             <Label text="You have no tickets yet. Register for an event below."
                    styleClass="caption" wrapText="true"/>
@@ -50,7 +52,8 @@
     <VBox styleClass="card">
         <Label text="Upcoming events" styleClass="card-title"/>
         <VBox fx:id="eventList" spacing="10"/>
-        <VBox fx:id="emptyState" styleClass="empty-state">
+        <LoadingState fx:id="eventsLoading" text="Loading events…"/>
+        <VBox fx:id="emptyState" styleClass="empty-state" visible="false" managed="false">
             <FontIcon iconLiteral="mdi2c-calendar-blank-outline" iconSize="40"/>
             <Label text="There are no events open for registration right now. You will be told as soon as one opens."
                    styleClass="caption" wrapText="true"/>

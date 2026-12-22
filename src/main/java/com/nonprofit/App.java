@@ -17,12 +17,16 @@ public class App extends Application {
 
     @Override
     public void init() {
-        try {
-            // Pre-initialize SessionFactory if DB is reachable
-            HibernateUtil.getSessionFactory();
-        } catch (Throwable t) {
-            System.err.println("Notice: Database SessionFactory init deferred: " + t.getMessage());
-        }
+        // Connect in the background, so the sign-in window opens at once; signing in waits for it
+        Thread connect = new Thread(() -> {
+            try {
+                HibernateUtil.getSessionFactory();
+            } catch (Throwable t) {
+                System.err.println("Notice: Database SessionFactory init deferred: " + t.getMessage());
+            }
+        }, "database-startup");
+        connect.setDaemon(true);
+        connect.start();
     }
 
     @Override

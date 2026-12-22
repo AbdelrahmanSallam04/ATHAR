@@ -13,10 +13,16 @@
         <property name="hibernate.connection.password">${DB_PASSWORD}</property>
 
         <!-- JDBC connection pool settings -->
-        <property name="hibernate.connection.pool_size">5</property>
+        <property name="hibernate.connection.pool_size">10</property>
 
         <!-- SQL dialect for MySQL / TiDB -->
         <property name="hibernate.dialect">org.hibernate.dialect.MySQLDialect</property>
+
+        <!-- Load related rows in groups instead of one query each: the online database is far away -->
+        <property name="hibernate.default_batch_fetch_size">50</property>
+
+        <!-- Keep one connection until the session closes; giving it back after every query costs two extra trips -->
+        <property name="hibernate.connection.handling_mode">DELAYED_ACQUISITION_AND_HOLD</property>
 
         <!-- SQL output logging -->
         <property name="hibernate.show_sql">true</property>

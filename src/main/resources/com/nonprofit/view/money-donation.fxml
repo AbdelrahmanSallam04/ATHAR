@@ -39,6 +39,9 @@
             <VBox spacing="6">
                 <Label text="Donate to" styleClass="card-title"/>
                 <ComboBox fx:id="fundraiserCombo" maxWidth="Infinity"/>
+                <Label fx:id="fundraisersLoading" text="Loading fundraisers…" styleClass="caption">
+                    <graphic><ProgressIndicator prefWidth="16" prefHeight="16"/></graphic>
+                </Label>
                 <Label fx:id="fundraiserInfo" styleClass="caption" wrapText="true"/>
             </VBox>
 

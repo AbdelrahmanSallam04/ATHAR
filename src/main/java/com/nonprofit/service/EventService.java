@@ -59,7 +59,8 @@ public class EventService {
      */
     public List<Event> getEvents() {
         List<Event> events = new ArrayList<>(eventRepository.findAll());
-        events.sort(Comparator.comparing(Event::getDate));
+        // The id keeps events with the same date in a fixed order; the database returns them in any order
+        events.sort(Comparator.comparing(Event::getDate).thenComparing(Event::getEventId));
         for (Event event : events) {
             rebuildLinks(event);
         }
@@ -145,13 +146,11 @@ public class EventService {
     //  Volunteer: apply
     // =====================================================================
 
-    /** Events the volunteer can apply to, plus every event they were approved for, soonest first. */
+    /** Events the volunteer can apply to, plus every event they already applied to, soonest first. */
     public List<Event> getVolunteerEvents(Long volunteerId) {
-        return getEvents().stream().filter(event -> {
-            VolunteerApplication application = findApplication(event, volunteerId);
-            return isOpenToVolunteers(event)
-                    || application != null && VolunteerApplication.APPROVED.equals(application.getStatus());
-        }).toList();
+        return getEvents().stream()
+                .filter(event -> isOpenToVolunteers(event) || findApplication(event, volunteerId) != null)
+                .toList();
     }
 
     /** True if volunteers can still apply: not started, cancelled or in the past. */
@@ -292,8 +291,9 @@ public class EventService {
         if (duplicate) {
             throw new IllegalArgumentException("This event already has that task.");
         }
-        event.addTask(task);
+        task.setEvent(event);
         volunteeringRepository.saveTask(task);
+        event.addTask(task); // once saved, so a failed save can be tried again
         return task;
     }
 

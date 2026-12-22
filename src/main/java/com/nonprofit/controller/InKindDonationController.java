@@ -3,6 +3,7 @@ package com.nonprofit.controller;
 import com.nonprofit.model.*;
 import com.nonprofit.model.enums.*;
 import com.nonprofit.service.InKindDonationService;
+import com.nonprofit.util.UserSession;
 import com.nonprofit.view.ReceiptDialog;
 import com.nonprofit.view.Toast;
 import javafx.beans.property.SimpleIntegerProperty;
@@ -107,6 +108,8 @@ public class InKindDonationController {
     @FXML
     private ComboBox<String> savedAddressCombo;
     @FXML
+    private Label addressesLoading;
+    @FXML
     private VBox newAddressForm;
     @FXML
     private RadioButton homeTypeRadio;
@@ -172,7 +175,27 @@ public class InKindDonationController {
     }
 
     private void loadDonorProfile() {
-        currentDonor = donationService.getActiveDonor();
+        // Show the signed-in donor right away; their saved addresses are refreshed in the background
+        currentDonor = UserSession.getCurrentDonor();
+        showDonor();
+        savedAddressCombo.setDisable(true);
+        Background.run(donationService::getActiveDonor, donor -> {
+            currentDonor = donor;
+            showDonor();
+            updateSummaryAddressFromSelection();
+            finishAddressLoading();
+        }, "Your saved addresses could not be refreshed. Check your connection.", message -> {
+            finishAddressLoading();
+            Toast.error(savedAddressCombo, message);
+        });
+    }
+
+    private void finishAddressLoading() {
+        showWhen(addressesLoading, false);
+        savedAddressCombo.setDisable(false);
+    }
+
+    private void showDonor() {
         if (currentDonor != null) {
             activeDonorName.setText("Donor: " + currentDonor.getName());
             activeDonorContact.setText(currentDonor.getContactInfo() != null ? currentDonor.getContactInfo() : "");

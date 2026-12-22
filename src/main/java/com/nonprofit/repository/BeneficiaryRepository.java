@@ -121,6 +121,23 @@ public class BeneficiaryRepository {
         }
     }
 
+    /** The page showed an older state, e.g. another manager handled it first. */
+    private static IllegalStateException alreadyHandled() {
+        return new IllegalStateException("This was already changed in the meantime. Reopen the page to see its current status.");
+    }
+
+    private static void requireNotCovered(Need need) {
+        if (need.getStatus() == NeedStatus.COVERED) {
+            throw alreadyHandled();
+        }
+    }
+
+    private static void requireIncoming(Donation donation) {
+        if (donation.getStatus() != DonationStatus.PENDING && donation.getStatus() != DonationStatus.AWAITING_DROPOFF) {
+            throw alreadyHandled();
+        }
+    }
+
     public void markInKindDonationReceived(Long donationId) {
         Transaction tx = null;
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
@@ -129,6 +146,7 @@ public class BeneficiaryRepository {
             if (donation == null) {
                 throw new IllegalStateException("Donation not found (ID: " + donationId + ").");
             }
+            requireIncoming(donation);
             donation.setStatus(DonationStatus.RECEIVED);
             if (donation instanceof FoodDonation fd) {
                 for (FoodItem item : fd.getItems()) {
@@ -163,6 +181,7 @@ public class BeneficiaryRepository {
             if (donation == null) {
                 throw new IllegalStateException("Donation not found (ID: " + donationId + ").");
             }
+            requireIncoming(donation);
             donation.setStatus(DonationStatus.CANCELLED);
             tx.commit();
         } catch (RuntimeException e) {
@@ -282,6 +301,7 @@ public class BeneficiaryRepository {
             if (managed == null) {
                 throw new IllegalStateException("Need not found (ID: " + needId + ").");
             }
+            requireNotCovered(managed);
             managed.setStatus(status);
             tx.commit();
         } catch (RuntimeException e) {
@@ -306,6 +326,7 @@ public class BeneficiaryRepository {
             if (managed == null) {
                 throw new IllegalStateException("Financial need not found (ID: " + needId + ").");
             }
+            requireNotCovered(managed);
             managed.setAllocatedAmount(amount);
             managed.setStatus(NeedStatus.COVERED);
             managed.setFulfilledAt(fulfilledAt != null ? fulfilledAt : LocalDateTime.now());
@@ -329,6 +350,7 @@ public class BeneficiaryRepository {
             if (managedNeed == null) {
                 throw new IllegalStateException("Food need not found (ID: " + needId + ").");
             }
+            requireNotCovered(managedNeed);
             managedNeed.getAllocatedItems().clear();
             for (Long fid : foodItemIds) {
                 FoodItem item = session.get(FoodItem.class, fid);
@@ -360,6 +382,7 @@ public class BeneficiaryRepository {
             if (managedNeed == null) {
                 throw new IllegalStateException("Clothing need not found (ID: " + needId + ").");
             }
+            requireNotCovered(managedNeed);
             managedNeed.getAllocatedItems().clear();
             for (Long cid : clothingItemIds) {
                 ClothingItem item = session.get(ClothingItem.class, cid);
@@ -392,10 +415,11 @@ public class BeneficiaryRepository {
             tx = session.beginTransaction();
 
             Need managed = session.get(Need.class, needId);
-            if (managed != null) {
-                managed.clearFulfillment();
-                managed.setStatus(restoredStatus);
+            if (managed == null || managed.getStatus() != NeedStatus.COVERED) {
+                throw alreadyHandled(); // or the aid would be returned twice
             }
+            managed.clearFulfillment();
+            managed.setStatus(restoredStatus);
 
             if (refundAmount != null && refundAmount > 0) {
                 OrganizationFund fund = OrganizationFundRepository.getOrInitialize(session);

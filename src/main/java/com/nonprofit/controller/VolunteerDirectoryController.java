@@ -3,6 +3,7 @@ package com.nonprofit.controller;
 import com.nonprofit.model.Availability;
 import com.nonprofit.model.Volunteer;
 import com.nonprofit.service.VolunteerService;
+import com.nonprofit.view.LoadingState;
 import com.nonprofit.view.Toast;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -55,10 +56,11 @@ public class VolunteerDirectoryController {
         table.setItems(sorted);
         searchField.textProperty().addListener((obs, was, is) -> filter());
 
-        table.setPlaceholder(new Label("Loading volunteers…"));
+        LoadingState loading = new LoadingState("Loading volunteers…");
+        table.setPlaceholder(loading);
         Background.run(volunteerService::getVolunteers, this::showVolunteers,
                 "Volunteers could not be loaded. Check your connection and try again.", message -> {
-                    table.setPlaceholder(new Label(message));
+                    loading.fail(message);
                     Toast.error(table, message);
                 });
     }

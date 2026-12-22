@@ -16,6 +16,7 @@ import com.nonprofit.pattern.factory.payment.PaymentCreator;
 import com.nonprofit.pattern.factory.payment.PaymentException;
 import com.nonprofit.service.EventService;
 import com.nonprofit.util.UserSession;
+import com.nonprofit.view.LoadingState;
 import com.nonprofit.view.Toast;
 import javafx.collections.FXCollections;
 import javafx.concurrent.Task;
@@ -58,6 +59,8 @@ public class EventRegistrationController {
     @FXML private Label ticketsLabel;
     @FXML private Label waitingLabel;
     @FXML private VBox ticketList;
+    @FXML private LoadingState ticketsLoading;
+    @FXML private LoadingState eventsLoading;
     @FXML private VBox noTicketsState;
     @FXML private VBox eventList;
     @FXML private VBox emptyState;
@@ -86,8 +89,13 @@ public class EventRegistrationController {
     // ---------- Loading ----------
 
     private void showEvents() {
-        runInBackground(eventService::getEvents, this::renderEvents,
-                "Events could not be loaded. Check your connection and try again.");
+        // Not runInBackground: that reloads the events after an error, which would repeat forever here
+        Background.run(eventService::getEvents, this::renderEvents,
+                "Events could not be loaded. Check your connection and try again.", message -> {
+                    ticketsLoading.fail(message);
+                    eventsLoading.fail(message);
+                    Toast.error(eventList, message);
+                });
     }
 
     private void renderEvents(List<Event> events) {
@@ -113,6 +121,8 @@ public class EventRegistrationController {
         availableLabel.setText(String.valueOf(available.size()));
         ticketsLabel.setText(String.valueOf(mine.size()));
         waitingLabel.setText(String.valueOf(available.stream().filter(e -> e.isWaiting(user)).count()));
+        ticketsLoading.hide();
+        eventsLoading.hide();
         setShown(noTicketsState, mine.isEmpty());
         setShown(emptyState, available.isEmpty());
     }

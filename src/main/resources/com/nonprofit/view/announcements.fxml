@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import com.nonprofit.view.LoadingState?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
@@ -38,9 +39,10 @@
         <Label text="Everything sent to your audience, newest first."
                styleClass="caption" wrapText="true"/>
         <VBox fx:id="postList" spacing="8"/>
-        <VBox fx:id="emptyState" styleClass="empty-state">
+        <LoadingState fx:id="loadingState" text="Loading announcements…"/>
+        <VBox fx:id="emptyState" styleClass="empty-state" visible="false" managed="false">
             <FontIcon iconLiteral="mdi2b-bullhorn-outline" iconSize="40"/>
-            <Label fx:id="emptyLabel" text="Loading announcements…" styleClass="caption"/>
+            <Label text="Nothing sent yet. Your announcements will appear here." styleClass="caption"/>
         </VBox>
     </VBox>
 </VBox>

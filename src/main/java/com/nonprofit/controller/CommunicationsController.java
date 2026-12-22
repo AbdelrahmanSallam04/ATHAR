@@ -8,6 +8,7 @@ import com.nonprofit.pattern.strategy.SMSCommunication;
 import com.nonprofit.pattern.strategy.SocialMediaCommunication;
 import com.nonprofit.service.CommunicationService;
 import com.nonprofit.util.UserSession;
+import com.nonprofit.view.LoadingState;
 import com.nonprofit.view.Toast;
 import javafx.collections.FXCollections;
 import javafx.concurrent.Task;
@@ -68,6 +69,7 @@ public class CommunicationsController {
 
     @FXML private ComboBox<String> inboxFilter;
     @FXML private VBox messageList;
+    @FXML private LoadingState loadingState;
     @FXML private VBox emptyInbox;
     @FXML private Label emptyInboxLabel;
 
@@ -105,16 +107,16 @@ public class CommunicationsController {
         inboxFilter.valueProperty().addListener((obs, was, is) -> showInbox());
 
         // Load the saved user (with their preference) and their inbox from the database
-        runInBackground(communicationService::getCurrentUser, loaded -> {
+        Background.run(communicationService::getCurrentUser, loaded -> {
             if (loaded == null) {
-                Toast.error(channelOptions, "Your account could not be loaded.");
+                showLoadError("Your account could not be loaded.");
                 return;
             }
             user = loaded;
             selectChannel(user.getCommunicationPreference());
             updateSaveState();
             loadInbox();
-        }, "Could not load your communication settings.");
+        }, "Your messages could not be loaded. Check your connection and try again.", this::showLoadError);
     }
 
     // ---------- Preference (Strategy) ----------
@@ -244,11 +246,18 @@ public class CommunicationsController {
     // ---------- Inbox ----------
 
     private void loadInbox() {
-        runInBackground(() -> communicationService.getInbox(user), messages -> {
+        Background.run(() -> communicationService.getInbox(user), messages -> {
+            loadingState.hide();
+            inboxFilter.setDisable(false);
             inbox.clear();
             inbox.addAll(messages);
             showInbox();
-        }, "Could not load your messages.");
+        }, "Your messages could not be loaded. Check your connection and try again.", this::showLoadError);
+    }
+
+    private void showLoadError(String message) {
+        loadingState.fail(message);
+        Toast.error(channelOptions, message);
     }
 
     private void showInbox() {

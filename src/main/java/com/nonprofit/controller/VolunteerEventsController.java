@@ -10,6 +10,7 @@ import com.nonprofit.model.enums.EventStatus;
 import com.nonprofit.service.EventService;
 import com.nonprofit.util.UserSession;
 import com.nonprofit.view.CertificateDialog;
+import com.nonprofit.view.LoadingState;
 import com.nonprofit.view.Toast;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
@@ -44,8 +45,9 @@ public class VolunteerEventsController {
     @FXML private Label approvedLabel;
     @FXML private VBox eventList;
     @FXML private VBox emptyState;
-    @FXML private VBox myEventsCard;
-    @FXML private VBox myEventList;
+    @FXML private LoadingState loadingState;
+    @FXML private VBox applicationsCard;
+    @FXML private VBox applicationList;
 
     private final EventService eventService = new EventService();
     private final Volunteer volunteer =
@@ -60,39 +62,40 @@ public class VolunteerEventsController {
     private void showEvents() {
         Background.run(() -> eventService.getVolunteerEvents(volunteer == null ? null : volunteer.getId()),
                 this::renderEvents, "Events could not be loaded. Check your connection and try again.",
-                message -> Toast.error(eventList, message));
+                message -> {
+                    loadingState.fail(message);
+                    Toast.error(eventList, message);
+                });
     }
 
+    /** Events the volunteer applied to go to "My applications", whatever the answer; the rest can be applied to. */
     private void renderEvents(List<Event> events) {
         Long myId = volunteer == null ? null : volunteer.getId();
-        int open = 0;
-        int applied = 0;
         int approved = 0;
 
         eventList.getChildren().clear();
-        myEventList.getChildren().clear();
+        applicationList.getChildren().clear();
         for (Event event : events) {
             VolunteerApplication application = eventService.findApplication(event, myId);
-            if (application != null && !VolunteerApplication.WITHDRAWN.equals(application.getStatus())) {
-                applied++;
-                if (VolunteerApplication.APPROVED.equals(application.getStatus())) {
-                    approved++;
-                }
-            }
             Node row = eventRow(event, application);
-            if (eventService.isOpenToVolunteers(event)) {
-                open++;
+            if (application == null) {
                 eventList.getChildren().add(row);
-            } else {
-                myEventList.getChildren().add(0, row); // latest first
+                continue;
+            }
+            applicationList.getChildren().add(0, row); // latest first
+            if (VolunteerApplication.APPROVED.equals(application.getStatus())) {
+                approved++;
             }
         }
+        int open = eventList.getChildren().size();
+        int applied = applicationList.getChildren().size();
         openLabel.setText(String.valueOf(open));
         appliedLabel.setText(String.valueOf(applied));
         approvedLabel.setText(String.valueOf(approved));
 
+        loadingState.hide();
         setShown(emptyState, open == 0);
-        setShown(myEventsCard, open < events.size());
+        setShown(applicationsCard, applied > 0);
     }
 
     private Node eventRow(Event event, VolunteerApplication application) {
@@ -137,12 +140,14 @@ public class VolunteerEventsController {
             if (application != null) {
                 actions.getChildren().add(badge("Withdrawn", "badge-neutral"));
             }
-            Button apply = button(application == null ? "Apply to volunteer" : "Apply again",
-                    "mdi2h-hand-heart-outline", "btn-primary");
-            apply.setDisable(volunteer == null);
-            apply.setOnAction(e -> run(apply, () -> eventService.apply(volunteer, event),
-                    "You applied to volunteer at “" + event.getName() + "”. You will be told when it is reviewed."));
-            actions.getChildren().add(apply);
+            if (eventService.isOpenToVolunteers(event)) {
+                Button apply = button(application == null ? "Apply to volunteer" : "Apply again",
+                        "mdi2h-hand-heart-outline", "btn-primary");
+                apply.setDisable(volunteer == null);
+                apply.setOnAction(e -> run(apply, () -> eventService.apply(volunteer, event),
+                        "You applied to volunteer at “" + event.getName() + "”. You will be told when it is reviewed."));
+                actions.getChildren().add(apply);
+            }
         } else {
             if (eventService.canLeave(application)) {
                 Button withdraw = button("Withdraw", null, "btn-ghost");
@@ -152,7 +157,9 @@ public class VolunteerEventsController {
             actions.getChildren().add(switch (application.getStatus()) {
                 case VolunteerApplication.APPROVED -> badge("Approved", "badge-success");
                 case VolunteerApplication.REJECTED -> badge("Not accepted", "badge-danger");
-                default -> badge("Waiting for review", "badge-warning");
+                // A pending application can no longer be accepted once the event started or was cancelled
+                default -> eventService.canLeave(application)
+                        ? badge("Waiting for review", "badge-warning") : badge("Not reviewed", "badge-neutral");
             });
             if (VolunteerApplication.APPROVED.equals(application.getStatus())) {
                 addTasks(info, application);
