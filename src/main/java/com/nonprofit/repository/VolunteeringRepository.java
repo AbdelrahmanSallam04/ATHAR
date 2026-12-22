@@ -7,7 +7,7 @@ import com.nonprofit.model.Volunteer;
 import com.nonprofit.model.VolunteerApplication;
 import com.nonprofit.model.VolunteerTicket;
 import com.nonprofit.model.enums.EventStatus;
-import com.nonprofit.util.HibernateUtil;
+import com.nonprofit.util.DatabaseConnection;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
 
@@ -225,7 +225,7 @@ public class VolunteeringRepository {
 
     private static void inTransaction(Consumer<Session> work) {
         Transaction tx = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             tx = session.beginTransaction();
             work.accept(session);
             tx.commit();

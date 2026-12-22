@@ -1,7 +1,7 @@
 package com.nonprofit.repository;
 
 import com.nonprofit.model.OrganizationFund;
-import com.nonprofit.util.HibernateUtil;
+import com.nonprofit.util.DatabaseConnection;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
 
@@ -13,7 +13,7 @@ public class OrganizationFundRepository {
 
     public OrganizationFund getFund() {
         Transaction tx = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             tx = session.beginTransaction();
             OrganizationFund fund = getOrInitialize(session);
             tx.commit();

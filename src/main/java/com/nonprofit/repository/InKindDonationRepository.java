@@ -4,7 +4,7 @@ import com.nonprofit.pattern.template.donation.ClothesDonation;
 import com.nonprofit.pattern.template.donation.FoodDonation;
 import com.nonprofit.model.*;
 import com.nonprofit.model.enums.*;
-import com.nonprofit.util.HibernateUtil;
+import com.nonprofit.util.DatabaseConnection;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
 
@@ -28,7 +28,7 @@ public class InKindDonationRepository {
         }
 
         Transaction tx = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             tx = session.beginTransaction();
 
             Donor managedDonor = session.get(Donor.class, donor.getUserId());
@@ -107,7 +107,7 @@ public class InKindDonationRepository {
      */
     public ClothesDonation saveClothesDonation(ClothesDonation donation) {
         Transaction tx = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             tx = session.beginTransaction();
             session.persist(donation);
             tx.commit();
@@ -125,7 +125,7 @@ public class InKindDonationRepository {
      */
     public FoodDonation saveFoodDonation(FoodDonation donation) {
         Transaction tx = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             tx = session.beginTransaction();
             session.persist(donation);
             tx.commit();
@@ -139,19 +139,19 @@ public class InKindDonationRepository {
     }
 
     public Optional<ClothesDonation> findClothesDonationById(Long id) {
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             return Optional.ofNullable(session.get(ClothesDonation.class, id));
         }
     }
 
     public Optional<FoodDonation> findFoodDonationById(Long id) {
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             return Optional.ofNullable(session.get(FoodDonation.class, id));
         }
     }
 
     public List<ClothesDonation> findAllClothesDonations() {
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             return session.createQuery(
                     "from ClothesDonation c order by c.donatedAt desc",
                     ClothesDonation.class
@@ -160,7 +160,7 @@ public class InKindDonationRepository {
     }
 
     public List<FoodDonation> findAllFoodDonations() {
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             return session.createQuery(
                     "from FoodDonation f order by f.donatedAt desc",
                     FoodDonation.class

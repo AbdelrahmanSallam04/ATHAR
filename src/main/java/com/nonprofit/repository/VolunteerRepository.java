@@ -3,7 +3,7 @@ package com.nonprofit.repository;
 import com.nonprofit.model.Availability;
 import com.nonprofit.model.Volunteer;
 import com.nonprofit.model.VolunteerTicket;
-import com.nonprofit.util.HibernateUtil;
+import com.nonprofit.util.DatabaseConnection;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
 
@@ -15,21 +15,21 @@ import java.util.Set;
 public class VolunteerRepository {
 
     public List<Volunteer> findAll() {
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             return session.createQuery("from Volunteer v order by v.name", Volunteer.class).getResultList();
         }
     }
 
     /** The volunteer, or null if the account no longer exists. */
     public Volunteer findById(Long id) {
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             return session.find(Volunteer.class, id);
         }
     }
 
     /** Tickets of the volunteer with logged hours, latest event first, with their events loaded. */
     public List<VolunteerTicket> findLoggedHours(Long volunteerId) {
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             return session.createQuery("select t from VolunteerTicket t join fetch t.event e "
                             + "where t.volunteer.id = :id and t.hoursLogged is not null order by e.date desc",
                             VolunteerTicket.class)
@@ -41,7 +41,7 @@ public class VolunteerRepository {
     public Volunteer updateProfile(Long id, Collection<String> skills, Collection<String> preferences,
                                    Set<Availability> availability) {
         Transaction tx = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             tx = session.beginTransaction();
             Volunteer volunteer = session.find(Volunteer.class, id);
             if (volunteer == null) {

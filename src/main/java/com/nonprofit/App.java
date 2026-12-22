@@ -2,7 +2,7 @@ package com.nonprofit;
 
 import com.nonprofit.controller.ShellController;
 import com.nonprofit.repository.LookupRepository;
-import com.nonprofit.util.HibernateUtil;
+import com.nonprofit.util.DatabaseConnection;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Rectangle2D;
@@ -23,7 +23,7 @@ public class App extends Application {
         // Connect in the background, so the sign-in window opens at once; signing in waits for it
         Thread connect = new Thread(() -> {
             try {
-                HibernateUtil.getSessionFactory();
+                DatabaseConnection.getInstance();
                 // The first start fills the lists that saved donations and requests refer to
                 new LookupRepository().findFoodTypes();
                 new LookupRepository().findClothingCategories();
@@ -66,6 +66,6 @@ public class App extends Application {
 
     @Override
     public void stop() {
-        HibernateUtil.shutdown();
+        DatabaseConnection.shutdown();
     }
 }

@@ -4,7 +4,7 @@ import com.nonprofit.controller.AuthController;
 import com.nonprofit.controller.StaticFileHandler;
 import com.nonprofit.repository.UserRepository;
 import com.nonprofit.service.AuthService;
-import com.nonprofit.util.HibernateUtil;
+import com.nonprofit.util.DatabaseConnection;
 import com.sun.net.httpserver.HttpServer;
 import javafx.application.Application;
 
@@ -28,7 +28,7 @@ public class Main {
 
         // 1. Initialize Hibernate SessionFactory & verify database connection
         try {
-            HibernateUtil.getSessionFactory();
+            DatabaseConnection.getInstance();
             System.out.println("[Hibernate] SessionFactory initialized successfully.");
         } catch (Throwable e) {
             System.err.println("[Hibernate] Warning: Initial SessionFactory creation error: " + e.getMessage());
@@ -81,7 +81,7 @@ public class Main {
                 Runtime.getRuntime().addShutdownHook(new Thread(() -> {
                     System.out.println("\nShutting down ATHAR HTTP Server...");
                     finalServer.stop(1);
-                    HibernateUtil.shutdown();
+                    DatabaseConnection.shutdown();
                 }));
             } catch (Exception e) {
                 System.err.println("Notice: Embedded HTTP server could not start: " + e.getMessage());

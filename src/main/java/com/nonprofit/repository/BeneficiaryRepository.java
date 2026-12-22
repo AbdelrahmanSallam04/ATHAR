@@ -18,7 +18,7 @@ import com.nonprofit.model.OrganizationFund;
 import com.nonprofit.pattern.template.donation.ClothesDonation;
 import com.nonprofit.pattern.template.donation.Donation;
 import com.nonprofit.pattern.template.donation.FoodDonation;
-import com.nonprofit.util.HibernateUtil;
+import com.nonprofit.util.DatabaseConnection;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
 import org.hibernate.query.Query;
@@ -36,7 +36,7 @@ import java.util.Optional;
 public class BeneficiaryRepository {
 
     public List<Beneficiary> findAllWithDetails() {
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             List<Beneficiary> beneficiaries = session.createQuery(
                     "select distinct b from Beneficiary b left join fetch b.needs order by b.name asc",
                     Beneficiary.class
@@ -53,7 +53,7 @@ public class BeneficiaryRepository {
         if (id == null) {
             return Optional.empty();
         }
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             List<Beneficiary> list = session.createQuery(
                     "select distinct b from Beneficiary b left join fetch b.needs where b.id = :id",
                     Beneficiary.class
@@ -97,7 +97,7 @@ public class BeneficiaryRepository {
     // â”€â”€â”€ Incoming In-Kind Donations Intake â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     public List<Donation> findIncomingInKindDonations() {
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             List<DonationStatus> openStatuses = List.of(DonationStatus.PENDING, DonationStatus.AWAITING_DROPOFF);
 
             List<FoodDonation> food = session.createQuery(
@@ -140,7 +140,7 @@ public class BeneficiaryRepository {
 
     public void markInKindDonationReceived(Long donationId) {
         Transaction tx = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             tx = session.beginTransaction();
             Donation donation = session.get(Donation.class, donationId);
             if (donation == null) {
@@ -175,7 +175,7 @@ public class BeneficiaryRepository {
 
     public void cancelInKindDonation(Long donationId) {
         Transaction tx = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             tx = session.beginTransaction();
             Donation donation = session.get(Donation.class, donationId);
             if (donation == null) {
@@ -199,7 +199,7 @@ public class BeneficiaryRepository {
                                             List<Long> foodItemIdsToPending,
                                             List<Long> clothingItemIdsToPending) {
         Transaction tx = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             tx = session.beginTransaction();
             Donation donation = session.get(Donation.class, donationId);
             if (donation != null && restoredStatus != null) {
@@ -236,7 +236,7 @@ public class BeneficiaryRepository {
     // â”€â”€â”€ Available Donated Stock Queries â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     public List<FoodItem> findAvailableFoodItems(FoodType foodType) {
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             String hql = "from FoodItem f where f.status = :status"
                     + (foodType != null ? " and f.foodType = :foodType" : "")
                     + " order by f.id asc";
@@ -252,7 +252,7 @@ public class BeneficiaryRepository {
     public List<ClothingItem> findAvailableClothingItems(ClothingCategory category,
                                                          GenderCategory gender,
                                                          ClothingSize size) {
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             StringBuilder hql = new StringBuilder("from ClothingItem c where c.status = :status");
             if (category != null) hql.append(" and c.category = :category");
             if (gender != null) hql.append(" and c.gender = :gender");
@@ -272,7 +272,7 @@ public class BeneficiaryRepository {
 
     public Need saveNeed(Long beneficiaryId, Need need) {
         Transaction tx = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             tx = session.beginTransaction();
             Beneficiary managed = session.get(Beneficiary.class, beneficiaryId);
             if (managed == null) {
@@ -295,7 +295,7 @@ public class BeneficiaryRepository {
 
     public void updateNeedStatus(Long needId, NeedStatus status) {
         Transaction tx = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             tx = session.beginTransaction();
             Need managed = session.get(Need.class, needId);
             if (managed == null) {
@@ -317,7 +317,7 @@ public class BeneficiaryRepository {
 
     public void saveFinancialFulfillment(Long needId, double amount, LocalDateTime fulfilledAt) {
         Transaction tx = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             tx = session.beginTransaction();
             OrganizationFund fund = OrganizationFundRepository.getOrInitialize(session);
             fund.withdraw(amount);
@@ -344,7 +344,7 @@ public class BeneficiaryRepository {
 
     public void saveFoodFulfillment(Long needId, List<Long> foodItemIds, LocalDateTime fulfilledAt) {
         Transaction tx = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             tx = session.beginTransaction();
             FoodNeed managedNeed = session.get(FoodNeed.class, needId);
             if (managedNeed == null) {
@@ -376,7 +376,7 @@ public class BeneficiaryRepository {
 
     public void saveClothingFulfillment(Long needId, List<Long> clothingItemIds, LocalDateTime fulfilledAt) {
         Transaction tx = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             tx = session.beginTransaction();
             ClothingNeed managedNeed = session.get(ClothingNeed.class, needId);
             if (managedNeed == null) {
@@ -411,7 +411,7 @@ public class BeneficiaryRepository {
                                   List<Long> foodItemIds,
                                   List<Long> clothingItemIds) {
         Transaction tx = null;
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
             tx = session.beginTransaction();
 
             Need managed = session.get(Need.class, needId);
