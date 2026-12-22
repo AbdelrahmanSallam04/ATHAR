@@ -38,6 +38,9 @@
             <ToggleButton fx:id="donationsNav" text="Donations" userData="donations" toggleGroup="$navGroup" styleClass="sidebar-item">
                 <graphic><FontIcon iconLiteral="mdi2h-hand-heart-outline" iconSize="20"/></graphic>
             </ToggleButton>
+            <ToggleButton fx:id="adminNav" text="Administration" userData="admin" toggleGroup="$navGroup" styleClass="sidebar-item">
+                <graphic><FontIcon iconLiteral="mdi2s-shield-account-outline" iconSize="20"/></graphic>
+            </ToggleButton>
             <ToggleButton fx:id="beneficiaryPortalNav" text="My Needs &amp; Aid" userData="beneficiary-portal" toggleGroup="$navGroup" styleClass="sidebar-item">
                 <graphic><FontIcon iconLiteral="mdi2a-account-heart-outline" iconSize="20"/></graphic>
             </ToggleButton>

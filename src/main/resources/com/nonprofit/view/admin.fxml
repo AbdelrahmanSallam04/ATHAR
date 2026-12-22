@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<!-- Admin page: create manager accounts and turn accounts off or on. Every action goes through the AdminServiceProxy -->
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.nonprofit.controller.AdminController"
+      spacing="24">
+
+    <VBox spacing="4">
+        <Label text="Administration" styleClass="h2"/>
+        <Label text="Create accounts for event and beneficiary managers, and deactivate accounts that should no longer sign in. Nothing is deleted."
+               styleClass="caption" wrapText="true"/>
+    </VBox>
+
+    <VBox fx:id="form" styleClass="card" spacing="14">
+        <Label text="New manager account" styleClass="h3"/>
+        <HBox spacing="16">
+            <VBox spacing="6" HBox.hgrow="ALWAYS">
+                <Label text="Full name *" styleClass="field-label"/>
+                <TextField fx:id="nameField"/>
+            </VBox>
+            <VBox spacing="6" HBox.hgrow="ALWAYS">
+                <Label text="Email or phone *" styleClass="field-label"/>
+                <TextField fx:id="contactField"/>
+            </VBox>
+        </HBox>
+        <HBox spacing="16">
+            <VBox spacing="6" HBox.hgrow="ALWAYS">
+                <Label text="Starting password *" styleClass="field-label"/>
+                <PasswordField fx:id="passwordField" promptText="At least 6 characters"/>
+            </VBox>
+            <VBox spacing="6" HBox.hgrow="ALWAYS">
+                <Label text="Role *" styleClass="field-label"/>
+                <ComboBox fx:id="roleCombo" maxWidth="Infinity"/>
+            </VBox>
+        </HBox>
+        <Label text="Give the password to the manager in person. They sign in with it on the normal sign-in screen."
+               styleClass="caption" wrapText="true"/>
+        <Label fx:id="errorLabel" styleClass="error-text" wrapText="true"/>
+        <HBox spacing="10">
+            <Button fx:id="createButton" text="Create account" styleClass="btn-accent" onAction="#onCreate"/>
+        </HBox>
+    </VBox>
+
+    <VBox styleClass="card" spacing="14">
+        <HBox spacing="12" alignment="CENTER_LEFT">
+            <TextField fx:id="searchField" promptText="Search by name, contact or role" styleClass="search-field"/>
+            <Label fx:id="countLabel" styleClass="caption"/>
+        </HBox>
+        <TableView fx:id="userTable" prefHeight="420">
+            <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+            <columns>
+                <TableColumn fx:id="nameColumn" text="Name"/>
+                <TableColumn fx:id="contactColumn" text="Contact"/>
+                <TableColumn fx:id="roleColumn" text="Role"/>
+                <TableColumn fx:id="statusColumn" text="Status"/>
+                <TableColumn fx:id="actionColumn" text="" sortable="false" minWidth="130" maxWidth="150"/>
+            </columns>
+        </TableView>
+    </VBox>
+</VBox>
