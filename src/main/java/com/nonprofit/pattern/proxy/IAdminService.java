@@ -21,4 +21,6 @@ public interface IAdminService {
     User deactivateUser(Long userId);
 
     User reactivateUser(Long userId);
+
+    AdminSummary getSummary();
 }

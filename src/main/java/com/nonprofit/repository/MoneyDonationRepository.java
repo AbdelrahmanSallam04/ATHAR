@@ -2,6 +2,7 @@ package com.nonprofit.repository;
 
 import com.nonprofit.model.Donor;
 import com.nonprofit.model.OrganizationFund;
+import com.nonprofit.model.enums.DonationStatus;
 import com.nonprofit.pattern.template.donation.Donation;
 import com.nonprofit.pattern.template.donation.MoneyDonation;
 import com.nonprofit.util.DatabaseConnection;
@@ -146,5 +147,14 @@ public class MoneyDonationRepository {
             ).getResultList();
         }
     }
-}
 
+    /** Total amount of all money donations that were not cancelled. */
+    public double totalDonated() {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
+            return session.createQuery(
+                    "select coalesce(sum(m.amount), 0.0) from MoneyDonation m where m.status <> :cancelled",
+                    Double.class
+            ).setParameter("cancelled", DonationStatus.CANCELLED).getSingleResult();
+        }
+    }
+}
