@@ -154,9 +154,11 @@ public class ShellController {
         setNavVisible(eventsNav, isEventManager);
         setNavVisible(volunteerDirectoryNav, isEventManager);
         setNavVisible(donorsNav, isBeneficiaryManager);
-        setNavVisible(skillsNav, isEventManager);
-        setNavVisible(foodTypesNav, isBeneficiaryManager);
-        setNavVisible(clothingTypesNav, isBeneficiaryManager);
+        // The managers keep their own lists; the admin can open all three
+        boolean isAdmin = user instanceof Admin;
+        setNavVisible(skillsNav, isEventManager || isAdmin);
+        setNavVisible(foodTypesNav, isBeneficiaryManager || isAdmin);
+        setNavVisible(clothingTypesNav, isBeneficiaryManager || isAdmin);
         setNavVisible(volunteerNav, "VOLUNTEER".equals(role));
         // Donors buy fundraiser tickets, beneficiaries register for workshops
         setNavVisible(eventRegistrationNav, isDonor || isBeneficiary);
@@ -165,7 +167,7 @@ public class ShellController {
         setNavVisible(profileNav, isDonor);
         setNavVisible(volunteerProfileNav, "VOLUNTEER".equals(role));
         // Only a real admin account (not just an ADMIN role string) sees the admin page
-        setNavVisible(adminNav, user instanceof Admin);
+        setNavVisible(adminNav, isAdmin);
     }
 
     private static void setNavVisible(ToggleButton button, boolean visible) {

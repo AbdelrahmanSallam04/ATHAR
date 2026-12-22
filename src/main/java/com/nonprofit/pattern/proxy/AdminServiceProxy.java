@@ -62,6 +62,11 @@ public class AdminServiceProxy implements IAdminService {
                 user -> "reactivated " + describe(user));
     }
 
+    @Override
+    public AdminSummary getSummary() {
+        return guard("see the summary", realService::getSummary, summary -> "viewed the summary");
+    }
+
     // ---------- Access check and audit log ----------
 
     private <T> T guard(String action, Supplier<T> call, Function<T, String> done) {

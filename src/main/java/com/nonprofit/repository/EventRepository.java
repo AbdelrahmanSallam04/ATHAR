@@ -195,4 +195,19 @@ public class EventRepository {
             throw e;
         }
     }
+
+    /** Number of events of every type and status. */
+    public long countAll() {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
+            return session.createQuery("select count(e) from Event e", Long.class).getSingleResult();
+        }
+    }
+
+    /** Number of events currently in the given status, e.g. OPEN. */
+    public long countByStatus(EventStatus status) {
+        try (Session session = DatabaseConnection.getInstance().openSession()) {
+            return session.createQuery("select count(e) from Event e where e.status = :status", Long.class)
+                    .setParameter("status", status).getSingleResult();
+        }
+    }
 }

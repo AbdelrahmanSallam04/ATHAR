@@ -4,6 +4,9 @@ import com.nonprofit.model.Admin;
 import com.nonprofit.model.BeneficiaryManager;
 import com.nonprofit.model.EventManager;
 import com.nonprofit.model.User;
+import com.nonprofit.model.enums.EventStatus;
+import com.nonprofit.repository.EventRepository;
+import com.nonprofit.repository.MoneyDonationRepository;
 import com.nonprofit.repository.UserRepository;
 import com.nonprofit.service.AuthService;
 import com.nonprofit.util.SecurityUtil;
@@ -18,14 +21,19 @@ public class AdminService implements IAdminService {
 
     private final UserRepository userRepository;
     private final AuthService authService;
+    private final MoneyDonationRepository donationRepository;
+    private final EventRepository eventRepository;
 
     public AdminService() {
-        this(new UserRepository());
+        this(new UserRepository(), new MoneyDonationRepository(), new EventRepository());
     }
 
-    public AdminService(UserRepository userRepository) {
+    public AdminService(UserRepository userRepository, MoneyDonationRepository donationRepository,
+                        EventRepository eventRepository) {
         this.userRepository = userRepository;
         this.authService = new AuthService(userRepository);
+        this.donationRepository = donationRepository;
+        this.eventRepository = eventRepository;
     }
 
     @Override
@@ -63,5 +71,16 @@ public class AdminService implements IAdminService {
     @Override
     public User reactivateUser(Long userId) {
         return userRepository.updateActive(userId, true);
+    }
+
+    @Override
+    public AdminSummary getSummary() {
+        List<User> users = userRepository.findAll();
+        int deactivated = (int) users.stream().filter(user -> !user.isActive()).count();
+        int eventManagers = (int) users.stream().filter(user -> user instanceof EventManager).count();
+        int beneficiaryManagers = (int) users.stream().filter(user -> user instanceof BeneficiaryManager).count();
+        return new AdminSummary(users.size(), deactivated, eventManagers, beneficiaryManagers,
+                donationRepository.totalDonated(),
+                eventRepository.countAll(), eventRepository.countByStatus(EventStatus.OPEN));
     }
 }

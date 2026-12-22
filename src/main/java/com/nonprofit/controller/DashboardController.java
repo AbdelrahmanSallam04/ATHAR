@@ -1,7 +1,13 @@
 package com.nonprofit.controller;
 
+import com.nonprofit.model.Admin;
 import com.nonprofit.model.User;
 import com.nonprofit.model.Volunteer;
+import com.nonprofit.pattern.proxy.AdminService;
+import com.nonprofit.pattern.proxy.AdminServiceProxy;
+import com.nonprofit.pattern.proxy.AdminSummary;
+import com.nonprofit.pattern.proxy.IAdminService;
+import com.nonprofit.view.Toast;
 import com.nonprofit.util.UserSession;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
@@ -30,6 +36,14 @@ public class DashboardController implements ShellAware {
     @FXML private Button eventsCardBtn;
     @FXML private VBox announcementsCard;
     @FXML private Label announcementsCardDesc;
+    @FXML private HBox adminSummary;
+    @FXML private Label usersValue;
+    @FXML private Label usersDetail;
+    @FXML private Label managersValue;
+    @FXML private Label managersDetail;
+    @FXML private Label moneyValue;
+    @FXML private Label eventsValue;
+    @FXML private Label eventsDetail;
 
     private ShellController shell;
     private String primaryTarget = "donations";
@@ -87,6 +101,9 @@ public class DashboardController implements ShellAware {
                 primaryCardDesc.setText("Create event and beneficiary manager accounts, and deactivate accounts that should no longer sign in.");
                 primaryCardBtn.setText("Manage accounts");
                 setCardVisible(profileCard, false);
+                if (user instanceof Admin) {
+                    loadAdminSummary();
+                }
             }
             case "VOLUNTEER" -> {
                 primaryTarget = "volunteer-events";
@@ -110,6 +127,26 @@ public class DashboardController implements ShellAware {
                 }
             }
         }
+    }
+
+    /** Fills the admin's number cards; the numbers come through the protection proxy. */
+    private void loadAdminSummary() {
+        adminSummary.setVisible(true);
+        adminSummary.setManaged(true);
+        IAdminService adminService = new AdminServiceProxy(new AdminService());
+        Background.run(adminService::getSummary, this::showAdminSummary,
+                "The summary could not be loaded. Check your connection and try again.",
+                message -> Toast.error(adminSummary, message));
+    }
+
+    private void showAdminSummary(AdminSummary summary) {
+        usersValue.setText(String.valueOf(summary.totalUsers()));
+        usersDetail.setText(summary.deactivatedUsers() + " deactivated");
+        managersValue.setText(String.valueOf(summary.eventManagers() + summary.beneficiaryManagers()));
+        managersDetail.setText(summary.eventManagers() + " event · " + summary.beneficiaryManagers() + " beneficiary");
+        moneyValue.setText(String.format("EGP %,.0f", summary.moneyDonated()));
+        eventsValue.setText(String.valueOf(summary.totalEvents()));
+        eventsDetail.setText(summary.openEvents() + " open for registration");
     }
 
     private static void setCardVisible(VBox card, boolean visible) {

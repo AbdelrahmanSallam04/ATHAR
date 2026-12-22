@@ -15,6 +15,30 @@
         <Label text="What would you like to do today? — كل خير .. أثر" styleClass="caption"/>
     </VBox>
 
+    <!-- Summary numbers (admin only) -->
+    <HBox fx:id="adminSummary" spacing="16" visible="false" managed="false">
+        <VBox styleClass="stat-card, gold" HBox.hgrow="ALWAYS">
+            <Label text="USERS" styleClass="stat-label"/>
+            <Label fx:id="usersValue" text="–" styleClass="stat-value"/>
+            <Label fx:id="usersDetail" text=" " styleClass="caption"/>
+        </VBox>
+        <VBox styleClass="stat-card" HBox.hgrow="ALWAYS">
+            <Label text="MANAGERS" styleClass="stat-label"/>
+            <Label fx:id="managersValue" text="–" styleClass="stat-value"/>
+            <Label fx:id="managersDetail" text=" " styleClass="caption"/>
+        </VBox>
+        <VBox styleClass="stat-card" HBox.hgrow="ALWAYS">
+            <Label text="MONEY DONATED" styleClass="stat-label"/>
+            <Label fx:id="moneyValue" text="EGP –" styleClass="stat-value"/>
+            <Label text="Money donations, not counting cancelled ones" styleClass="caption" wrapText="true"/>
+        </VBox>
+        <VBox styleClass="stat-card" HBox.hgrow="ALWAYS">
+            <Label text="EVENTS" styleClass="stat-label"/>
+            <Label fx:id="eventsValue" text="–" styleClass="stat-value"/>
+            <Label fx:id="eventsDetail" text=" " styleClass="caption"/>
+        </VBox>
+    </HBox>
+
     <!-- Volunteers who skipped a setup step -->
     <HBox fx:id="profileReminder" styleClass="card, card-cream" spacing="16" alignment="CENTER_LEFT"
           visible="false" managed="false">
