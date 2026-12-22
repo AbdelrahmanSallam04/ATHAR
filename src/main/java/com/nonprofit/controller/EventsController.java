@@ -23,6 +23,7 @@ import com.nonprofit.pattern.strategy.matching.VolunteerMatch;
 import com.nonprofit.service.EventService;
 import com.nonprofit.util.UserSession;
 import com.nonprofit.view.ChipGroup;
+import com.nonprofit.view.DialogSize;
 import com.nonprofit.view.LoadingState;
 import com.nonprofit.view.Toast;
 import javafx.collections.FXCollections;
@@ -885,6 +886,7 @@ public class EventsController {
             }
         });
         dialog.setResultConverter(button -> button == confirmType ? reason.getText() : null);
+        DialogSize.fit(dialog, error.textProperty());
 
         dialog.showAndWait().ifPresent(why -> {
             source.setDisable(true);
@@ -1000,6 +1002,7 @@ public class EventsController {
             }
         });
         dialog.setResultConverter(button -> null);
+        DialogSize.fit(dialog, type.valueProperty(), error.textProperty());
 
         dialog.showAndWait().ifPresent(event -> {
             statusFilter.getSelectionModel().select(SHOW_ALL);

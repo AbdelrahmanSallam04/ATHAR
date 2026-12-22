@@ -16,6 +16,7 @@ import com.nonprofit.pattern.factory.payment.PaymentCreator;
 import com.nonprofit.pattern.factory.payment.PaymentException;
 import com.nonprofit.service.EventService;
 import com.nonprofit.util.UserSession;
+import com.nonprofit.view.DialogSize;
 import com.nonprofit.view.LoadingState;
 import com.nonprofit.view.Toast;
 import javafx.collections.FXCollections;
@@ -322,6 +323,7 @@ public class EventRegistrationController {
             case FAWRY -> new FawryPaymentCreator(mobile.getText());
             default -> new CashPaymentCreator();
         });
+        DialogSize.fit(dialog, method.valueProperty());
         return dialog.showAndWait();
     }
 

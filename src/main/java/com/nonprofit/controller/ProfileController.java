@@ -6,6 +6,7 @@ import com.nonprofit.model.enums.DonationStatus;
 import com.nonprofit.model.Donor;
 import com.nonprofit.model.User;
 import com.nonprofit.service.ProfileService;
+import com.nonprofit.view.DialogSize;
 import com.nonprofit.view.LoadingState;
 import com.nonprofit.view.Toast;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -338,6 +339,7 @@ public class ProfileController implements ShellAware {
         dialog.setResultConverter(button -> button == saveType
                 ? buildAddress(type, city, street, building, floor, apartment, notes)
                 : null);
+        DialogSize.fit(dialog, error.textProperty());
 
         dialog.showAndWait().ifPresent(address -> runInBackground(() -> {
             profileService.addAddress(donor, address);
