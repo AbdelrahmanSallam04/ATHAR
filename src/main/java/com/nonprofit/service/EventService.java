@@ -16,6 +16,9 @@ import com.nonprofit.pattern.command.IManagerCommand;
 import com.nonprofit.pattern.command.IssueCertificateCommand;
 import com.nonprofit.pattern.command.RejectApplicationCommand;
 import com.nonprofit.pattern.observer.AnnouncementPostObserver;
+import com.nonprofit.pattern.strategy.matching.IMatchingStrategy;
+import com.nonprofit.pattern.strategy.matching.VolunteerMatch;
+import com.nonprofit.pattern.strategy.matching.VolunteerMatcher;
 import com.nonprofit.repository.EventRepository;
 import com.nonprofit.repository.VolunteeringRepository;
 
@@ -215,17 +218,9 @@ public class EventService {
 
     // ---------- Tasks and certificates ----------
 
-    /** Adds a task to the event and saves it; skills are comma separated, e.g. "first aid, driving". */
-    public Task addTask(Event event, String description, String skills) {
-        List<String> required = new ArrayList<>();
-        if (skills != null) {
-            for (String skill : skills.split(",")) {
-                if (!skill.isBlank()) {
-                    required.add(skill.trim());
-                }
-            }
-        }
-        Task task = new Task(description, required);
+    /** Adds a task to the event and saves it. */
+    public Task addTask(Event event, String description, List<String> requiredSkills) {
+        Task task = new Task(description, requiredSkills);
         if (event.getStatus() == EventStatus.CANCELLED) {
             throw new IllegalStateException("This event was cancelled.");
         }
@@ -244,6 +239,16 @@ public class EventService {
 
     public List<Task> getTasks(Event event) {
         return List.copyOf(event.getTasks());
+    }
+
+    /** Approved volunteers of the task's event who don't have the task yet, best match first. */
+    public List<VolunteerMatch> rankVolunteers(Task task, IMatchingStrategy strategy) {
+        List<Volunteer> candidates = task.getEvent().getApplications().stream()
+                .filter(a -> VolunteerApplication.APPROVED.equals(a.getStatus()))
+                .map(VolunteerApplication::getVolunteer)
+                .filter(v -> !task.isAssignedTo(v.getId()))
+                .toList();
+        return new VolunteerMatcher(strategy).rank(candidates, task);
     }
 
     /** Tasks of the event the volunteer is not assigned to yet. */

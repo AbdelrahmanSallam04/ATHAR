@@ -8,12 +8,20 @@ import com.nonprofit.model.User;
 import com.nonprofit.model.Volunteer;
 import com.nonprofit.model.VolunteerApplication;
 import com.nonprofit.model.enums.EventStatus;
+import com.nonprofit.model.enums.Skill;
 import com.nonprofit.pattern.factory.event.EventCreator;
 import com.nonprofit.pattern.factory.event.FundraiserCreator;
 import com.nonprofit.pattern.factory.event.OutreachProgramCreator;
 import com.nonprofit.pattern.factory.event.WorkshopCreator;
+import com.nonprofit.pattern.strategy.matching.AvailabilityMatchingStrategy;
+import com.nonprofit.pattern.strategy.matching.BestOverallStrategy;
+import com.nonprofit.pattern.strategy.matching.IMatchingStrategy;
+import com.nonprofit.pattern.strategy.matching.PreferenceMatchingStrategy;
+import com.nonprofit.pattern.strategy.matching.SkillMatchingStrategy;
+import com.nonprofit.pattern.strategy.matching.VolunteerMatch;
 import com.nonprofit.service.EventService;
 import com.nonprofit.util.UserSession;
+import com.nonprofit.view.ChipGroup;
 import com.nonprofit.view.Toast;
 import javafx.collections.FXCollections;
 import javafx.concurrent.Task;
@@ -500,20 +508,24 @@ public class EventsController {
 
         TextField description = new TextField();
         description.setPromptText("e.g. Welcome guests at the entrance");
-        TextField skills = new TextField();
-        skills.setPromptText("Optional, comma separated, e.g. first aid, Arabic");
+        ChipGroup skills = new ChipGroup(Skill.labels());
+        Label skillsLabel = new Label("Required skills (optional)");
+        skillsLabel.getStyleClass().add("field-label");
         Label error = new Label();
         error.getStyleClass().add("error-text");
         error.setWrapText(true);
         Button add = new Button("Add task");
         add.setGraphic(new FontIcon("mdi2p-plus"));
         add.getStyleClass().add("btn-accent");
-        HBox form = new HBox(12, field("Task *", description), field("Required skills", skills), add);
-        form.setAlignment(Pos.BOTTOM_LEFT);
-        form.getChildren().forEach(n -> HBox.setHgrow(n, n == add ? Priority.NEVER : Priority.ALWAYS));
+        VBox descriptionField = field("Task *", description);
+        HBox.setHgrow(descriptionField, Priority.ALWAYS);
+        HBox descriptionRow = new HBox(12, descriptionField, add);
+        descriptionRow.setAlignment(Pos.BOTTOM_LEFT);
+        VBox form = new VBox(8, descriptionRow, skillsLabel, skills);
         setShown(form, !cancelled);
 
-        Runnable fill = () -> {
+        Runnable[] fill = new Runnable[1];
+        fill[0] = () -> {
             list.getChildren().clear();
             List<com.nonprofit.model.Task> tasks = eventService.getTasks(event);
             if (tasks.isEmpty()) {
@@ -530,18 +542,29 @@ public class EventsController {
                 Label who = meta("mdi2a-account-outline", task.getAssignedVolunteers().isEmpty()
                         ? "Nobody assigned yet"
                         : String.join(", ", task.getAssignedVolunteers().stream().map(v -> v.getName()).toList()));
-                VBox row = new VBox(6, name, new HBox(18, needs, who));
+                VBox info = new VBox(6, name, needs, who);
+                HBox.setHgrow(info, Priority.ALWAYS);
+                HBox row = new HBox(12, info);
+                row.setAlignment(Pos.CENTER_LEFT);
+                if (!cancelled && event.getStatus() != EventStatus.COMPLETED) {
+                    Button find = new Button("Find volunteers");
+                    find.setGraphic(new FontIcon("mdi2a-account-search-outline"));
+                    find.getStyleClass().add("btn-secondary");
+                    find.setMinWidth(Region.USE_PREF_SIZE);
+                    find.setOnAction(e -> showMatches(task, fill[0]));
+                    row.getChildren().add(find);
+                }
                 row.getStyleClass().add("event-row");
                 list.getChildren().add(row);
             }
         };
         add.setOnAction(e -> {
             try {
-                eventService.addTask(event, description.getText(), skills.getText());
+                eventService.addTask(event, description.getText(), skills.getSelected());
                 description.clear();
-                skills.clear();
+                skills.setSelected(List.of());
                 error.setText("");
-                fill.run();
+                fill[0].run();
             } catch (IllegalArgumentException | IllegalStateException ex) {
                 error.setText(ex.getMessage());
             } catch (RuntimeException ex) {
@@ -549,7 +572,7 @@ public class EventsController {
                 error.setText("The task could not be saved. Check your connection and try again.");
             }
         });
-        fill.run();
+        fill[0].run();
 
         VBox content = new VBox(12, form, error, scroll);
         content.setPrefWidth(640);
@@ -563,6 +586,104 @@ public class EventsController {
         dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
         dialog.showAndWait();
         showEvents();
+    }
+
+    /** Ranks the approved volunteers for the task with the strategy the manager picks (Strategy pattern). */
+    private void showMatches(com.nonprofit.model.Task task, Runnable refreshTasks) {
+        ComboBox<IMatchingStrategy> strategy = new ComboBox<>(FXCollections.observableArrayList(
+                new BestOverallStrategy(), new SkillMatchingStrategy(),
+                new AvailabilityMatchingStrategy(), new PreferenceMatchingStrategy()));
+        strategy.setConverter(new javafx.util.StringConverter<>() {
+            @Override
+            public String toString(IMatchingStrategy option) {
+                return option == null ? "" : option.getName();
+            }
+
+            @Override
+            public IMatchingStrategy fromString(String text) {
+                return null;
+            }
+        });
+        strategy.getSelectionModel().selectFirst();
+
+        VBox list = new VBox(10);
+        Label error = new Label();
+        error.getStyleClass().add("error-text");
+        error.setWrapText(true);
+        Runnable[] fill = new Runnable[1];
+        fill[0] = () -> {
+            list.getChildren().clear();
+            List<VolunteerMatch> matches = eventService.rankVolunteers(task, strategy.getValue());
+            if (matches.isEmpty()) {
+                Label none = new Label("No approved volunteers are free for this task. Approve volunteers from “Applications” first.");
+                none.getStyleClass().add("caption");
+                none.setWrapText(true);
+                list.getChildren().add(none);
+            }
+            for (VolunteerMatch match : matches) {
+                list.getChildren().add(matchRow(match, task, error, () -> {
+                    fill[0].run();
+                    refreshTasks.run();
+                }));
+            }
+        };
+        strategy.valueProperty().addListener((obs, was, is) -> fill[0].run());
+        fill[0].run();
+
+        ScrollPane scroll = new ScrollPane(list);
+        scroll.setFitToWidth(true);
+        scroll.setPrefHeight(320);
+        scroll.setStyle("-fx-background-color: transparent;");
+        VBox content = new VBox(12, field("Rank by", strategy), error, scroll);
+        content.setPrefWidth(560);
+        content.setStyle("-fx-padding: 8 8 0 8;");
+        Dialog<Void> dialog = new Dialog<>();
+        dialog.initOwner(eventList.getScene().getWindow());
+        dialog.getDialogPane().getStylesheets().addAll(eventList.getScene().getStylesheets());
+        dialog.setTitle("Find volunteers");
+        dialog.setHeaderText("Volunteers for “" + task.getDescription() + "”");
+        dialog.getDialogPane().setContent(content);
+        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        dialog.showAndWait();
+    }
+
+    private Node matchRow(VolunteerMatch match, com.nonprofit.model.Task task, Label error, Runnable refresh) {
+        Volunteer volunteer = match.volunteer();
+        Label name = new Label(volunteer.getName());
+        name.getStyleClass().add("event-name");
+        long percent = Math.round(match.score() * 100);
+        HBox titleRow = new HBox(10, name, badge(percent + "% match",
+                percent >= 70 ? "badge-success" : percent >= 40 ? "badge-warning" : "badge-neutral"));
+        titleRow.setAlignment(Pos.CENTER_LEFT);
+        VBox info = new VBox(6, titleRow, meta("mdi2s-star-outline", volunteer.getSkills().isEmpty()
+                ? "No skills listed" : String.join(", ", volunteer.getSkills())));
+        for (String warning : match.warnings()) {
+            info.getChildren().add(meta("mdi2a-alert-outline", warning));
+        }
+        HBox.setHgrow(info, Priority.ALWAYS);
+
+        Button assign = new Button("Assign");
+        assign.getStyleClass().add("btn-primary");
+        assign.setMinWidth(Region.USE_PREF_SIZE);
+        assign.setOnAction(e -> {
+            assign.setDisable(true);
+            Background.run(() -> {
+                eventService.assignTask(requireManager(),
+                        eventService.findApplication(task.getEvent(), volunteer.getId()), task);
+                return null;
+            }, ignored -> {
+                error.setText("");
+                refresh.run();
+                refreshUndo();
+            }, "The task could not be assigned. Please try again.", message -> {
+                assign.setDisable(false);
+                error.setText(message);
+            });
+        });
+        HBox row = new HBox(12, info, assign);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.getStyleClass().add("event-row");
+        return row;
     }
 
     private static Label applicationBadge(String status) {
