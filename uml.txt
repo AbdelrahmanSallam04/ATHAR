@@ -892,6 +892,7 @@ classDiagram
             +listUsers() List~User~
             +deactivateUser(userId: Long) User
             +reactivateUser(userId: Long) User
+            +getSummary() AdminSummary
         }
 
         class AdminService {
@@ -901,6 +902,7 @@ classDiagram
             +listUsers() List~User~
             +deactivateUser(userId: Long) User
             +reactivateUser(userId: Long) User
+            +getSummary() AdminSummary
         }
 
         class AdminServiceProxy {
@@ -912,6 +914,7 @@ classDiagram
             +listUsers() List~User~
             +deactivateUser(userId: Long) User
             +reactivateUser(userId: Long) User
+            +getSummary() AdminSummary
             -guard(action: String, call: Supplier, done: Function) T
             -audit(outcome: String, text: String)
         }
